@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Version>4.78</Version>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>MacroRecorder</AssemblyName>
+    <RootNamespace>MacroRecorder</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <!-- DPI 由程式碼裡的 Native.EnableDpiAwareness() 設成 Per-Monitor V2（找圖的縮放判斷靠它）；本專案不用 ApplicationConfiguration.Initialize()，所以不設 ApplicationHighDpiMode -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 測試另外用 run_tests.bat 編譯，不放進主程式 -->
+    <Compile Remove="tests\**" />
+    <!-- 視窗、工作列用的圖示（.exe 檔案圖示由 ApplicationIcon 設定） -->
+    <EmbeddedResource Include="app.ico" LogicalName="MacroRecorder.app.ico" />
+  </ItemGroup>
+
+</Project>

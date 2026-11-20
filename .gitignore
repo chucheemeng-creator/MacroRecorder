@@ -1,0 +1,17 @@
+# build output
+bin/
+obj/
+*.exe
+*.pdb
+
+# run-time data created next to the program
+log/
+recovery/
+archive/
+*.slots
+*.counters
+
+# editor / OS
+.vs/
+*.user
+Thumbs.db
