@@ -381,6 +381,7 @@ namespace MacroRecorder
             // 全部換掉（文字模式時門檻也照新的圖重新算）
             tpl = fresh;
             dpi = freshDpi;
+            textThr = 0;      // 換了圖：舊圖的門檻不能沿用（之後才勾文字模式時，會照新的圖重新算）
             if (chkText != null && chkText.Checked) numThr.Value = ImageTemplate.AutoThreshold(fresh);
             if (btnAutoThr != null) btnAutoThr.Enabled = chkText.Checked;
             base64 = fresh.ToBase64();
@@ -432,8 +433,12 @@ namespace MacroRecorder
         // 截圖和測試時游標會停在圖示上（剛框選完，或對話框透明後游標底下就是圖示），有些圖示滑鼠經過會變色，
         // 截到的是「滑鼠經過」的顏色，之後測試、播放時滑鼠不在上面就對不上：所以先把游標移到離 avoid 最遠的螢幕角落，
         // 截完再移回原位。截圖和測試都走這裡，兩邊都是「滑鼠不在圖示上」的樣子
+        bool grabbing;      // WithTargetInFront 進行中（裡面的 DoEvents 會處理排隊的事件，不能重複進入）
+
         void WithTargetInFront(IntPtr target, Rectangle avoid, MethodInvoker action)
         {
+            if (grabbing || dialog.IsDisposed) return;
+            grabbing = true;
             Point saved = System.Windows.Forms.Cursor.Position;
             PointPicker.Ghost(dialog, true);
             if (dialog.Owner != null) PointPicker.Ghost(dialog.Owner, true);
@@ -447,10 +452,15 @@ namespace MacroRecorder
             }
             finally
             {
+                grabbing = false;
                 System.Windows.Forms.Cursor.Position = saved;
-                if (dialog.Owner != null) PointPicker.Ghost(dialog.Owner, false);
-                PointPicker.Ghost(dialog, false);
-                dialog.Activate();
+                // 等待中使用者按了 Esc / Enter 把對話框關掉了：不能再碰已經釋放的視窗
+                if (!dialog.IsDisposed)
+                {
+                    if (dialog.Owner != null && !dialog.Owner.IsDisposed) PointPicker.Ghost(dialog.Owner, false);
+                    PointPicker.Ghost(dialog, false);
+                    dialog.Activate();
+                }
             }
         }
 

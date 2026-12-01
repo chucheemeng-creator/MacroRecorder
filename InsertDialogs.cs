@@ -157,7 +157,10 @@ namespace MacroRecorder
             if (c.ContainsFocus || scroller == null) return;
             HandledMouseEventArgs h = e as HandledMouseEventArgs;
             if (h != null) h.Handled = true;
-            int y = -scroller.AutoScrollPosition.Y - e.Delta * SystemInformation.MouseWheelScrollLines * c.Font.Height / 120;
+            // Windows 設成「一次捲動一整個畫面」時，MouseWheelScrollLines 是 -1：改捲動可見的高度
+            int lines = SystemInformation.MouseWheelScrollLines;
+            int step = lines < 0 ? scroller.ClientSize.Height : lines * c.Font.Height;
+            int y = -scroller.AutoScrollPosition.Y - e.Delta * step / 120;
             scroller.AutoScrollPosition = new Point(0, Math.Max(0, y));
         }
 

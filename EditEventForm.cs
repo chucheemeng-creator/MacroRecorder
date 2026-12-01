@@ -75,6 +75,8 @@ namespace MacroRecorder
             cboType.Width = 180;
             foreach (EventType t in SameCategory(ev.Type))
             {
+                // 「目前游標位置」的點擊沒有座標，不能改成「滑鼠移動」（插入對話框也不允許）
+                if (t == EventType.MouseMove && ev.Win == MacroEvent.AtCursor) continue;
                 int i = cboType.Items.Add(new TypeItem(t));
                 if (t == ev.Type) cboType.SelectedIndex = i;
             }

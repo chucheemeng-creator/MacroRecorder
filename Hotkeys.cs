@@ -132,12 +132,16 @@ namespace MacroRecorder
         public static int TrimTrailingModifierDowns(List<MacroEvent> events, int from)
         {
             int removed = 0;
-            while (events.Count > from)
+            int i = events.Count - 1;
+            while (i >= from)
             {
-                MacroEvent e = events[events.Count - 1];
+                MacroEvent e = events[i];
+                // 按停止鍵前滑鼠稍微動了一下：滑鼠移動保留，繼續往前找按著的 Ctrl / Shift
+                if (e.Type == EventType.MouseMove) { i--; continue; }
                 if (e.Type != EventType.KeyDown || !IsModifierVk(e.Vk)) break;
-                events.RemoveAt(events.Count - 1);
+                events.RemoveAt(i);
                 removed++;
+                i--;
             }
             return removed;
         }

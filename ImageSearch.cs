@@ -52,15 +52,20 @@ namespace MacroRecorder
             return (((c >> 16) & 0xFF) * 77 + ((c >> 8) & 0xFF) * 150 + (c & 0xFF) * 29) >> 8;
         }
 
-        ImageTemplate textCache;
-        int textCacheThr;
+        // 門檻和黑白圖放在同一個物件裡一次指派：別的執行緒讀到的不會是「新門檻配舊圖」
+        sealed class TextEntry
+        {
+            public int Thr;
+            public ImageTemplate Tpl;
+        }
+        TextEntry textEntry;
 
         // 這張圖的黑白版本（同一個門檻只算一次）
         public ImageTemplate TextVersion(int thr)
         {
-            ImageTemplate c = textCache;
-            if (c != null && textCacheThr == thr) return c;
-            c = new ImageTemplate();
+            TextEntry te = textEntry;
+            if (te != null && te.Thr == thr) return te.Tpl;
+            ImageTemplate c = new ImageTemplate();
             c.W = W;
             c.H = H;
             c.Px = new int[Px.Length];
@@ -69,8 +74,10 @@ namespace MacroRecorder
                 int l = Luma(Px[i]);
                 c.Px[i] = Math.Abs(l - thr) < TextBand ? -1 : l >= thr ? TextWhite : 0;
             }
-            textCacheThr = thr;
-            textCache = c;
+            te = new TextEntry();
+            te.Thr = thr;
+            te.Tpl = c;
+            textEntry = te;
             return c;
         }
 
@@ -792,7 +799,13 @@ namespace MacroRecorder
                 int idx = c[1] * tw + c[0];
                 if (use[idx] && !chosen.Contains(idx)) chosen.Add(idx);
             }
-            if (chosen.Count == 0) chosen.Add(0);
+            if (chosen.Count == 0)
+            {
+                // 一個都沒挑到：用第一個要比的像素（不能用 0：文字模式的「不比」是 -1，會被當成純白）
+                int first = 0;
+                for (int fi = 0; fi < use.Length; fi++) if (use[fi]) { first = fi; break; }
+                chosen.Add(first);
+            }
             p.SampleCount = chosen.Count;
             p.SampleOff = new int[chosen.Count];
             p.SampleCol = new int[chosen.Count];
@@ -851,7 +864,9 @@ namespace MacroRecorder
             SearchPlan p = Plan(t, hw, similarity, ignoreBg);
             int sn = p.SampleCount;
             int[] sOff = p.SampleOff, sCol = p.SampleCol;
-            int sampleAllow = Math.Min(p.MaxMiss, sn / 3);
+            // 先比的點是最有特色的幾個點：相似度設得低時，允許不合的點數也要跟著放寬（以前最多只允許 1/3，相似度低於 67% 時反而更嚴）
+            int simAllow = (sn * (100 - Math.Max(50, Math.Min(100, similarity))) + 99) / 100;
+            int sampleAllow = Math.Min(p.MaxMiss, Math.Max(sn / 3, simAllow));
 
             for (int y = 0; y + th <= hh; y++)
             {
@@ -914,7 +929,7 @@ namespace MacroRecorder
         public static int BestMatch(int[] hay, int hw, int hh, ImageTemplate t, int tol, bool ignoreBg, Func<bool> cancel, out int bx, out int by)
         {
             bx = by = -1;
-            if (hay == null || t == null || t.W > hw || t.H > hh) return 0;
+            if (hay == null || t == null || t.Px == null || t.W <= 0 || t.H <= 0 || t.W > hw || t.H > hh || hay.Length < hw * hh) return 0;
             SearchPlan p = Plan(t, hw, 100, ignoreBg);
             int best = p.Count;          // 最少對不上幾個
             for (int y = 0; y + t.H <= hh && best > 0; y++)

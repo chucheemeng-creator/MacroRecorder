@@ -642,6 +642,10 @@ namespace MacroRecorderTests
             removed = HotkeyUtil.TrimTrailingModifierDowns(rec, 1);
             Check("接著錄製時不動到原本的部分", removed == 1 && rec.Count == 1);
 
+            rec = new List<MacroEvent> { Key(EventType.KeyDown, 65), Key(EventType.KeyDown, 0xA2), Click(EventType.MouseMove, 5, 6), Key(EventType.KeyDown, 0xA0) };
+            removed = HotkeyUtil.TrimTrailingModifierDowns(rec, 0);
+            Check("按停止鍵前滑鼠抖了一下：Ctrl / Shift 還是會去掉，滑鼠移動保留", removed == 2 && rec.Count == 2 && rec[1].Type == EventType.MouseMove, removed + "/" + rec.Count);
+
             // ---------- 播放紀錄 ----------
             string finished = L.T("輪完成", "finished in");
             h = new FakeHost();

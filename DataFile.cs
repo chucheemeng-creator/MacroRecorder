@@ -26,7 +26,7 @@ namespace MacroRecorder
             try
             {
                 text = new UTF8Encoding(false, true).GetString(b);
-                if (text.Length > 0 && text[0] == '﻿') text = text.Substring(1);
+                if (text.Length > 0 && text[0] == '\uFEFF') text = text.Substring(1);
             }
             catch (DecoderFallbackException)
             {
