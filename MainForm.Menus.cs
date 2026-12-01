@@ -18,7 +18,7 @@ namespace MacroRecorder
         readonly List<KeyValuePair<ToolStripMenuItem, CheckBox>> optionItems = new List<KeyValuePair<ToolStripMenuItem, CheckBox>>();
         readonly List<ToolStripMenuItem> langItems = new List<ToolStripMenuItem>();
 
-        bool Idle { get { return !recording && !playing; } }
+        bool Idle { get { return !recording && !playing && !imeTesting; } }
         bool HasActions { get { return !cur.IsEmpty; } }
         bool HasSelection { get { return SelectedRows().Count > 0; } }
 

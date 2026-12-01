@@ -217,8 +217,15 @@ namespace MacroRecorder
                     DateTime c = from.AddSeconds(e.IntervalSec);
                     if (DayAllowed(e, c) && InWindow(e, c)) return c;
                     // 不在允許的星期 / 時段：等到下一個時段開始（沒有時段就是那一天的 0 點）
+                    bool crossing = e.HasWindow && e.WindowStart > e.WindowEnd;      // 跨過半夜的時段，例如 22:00–06:00
                     for (int d = 0; d <= 8; d++)
                     {
+                        // 跨夜時段在「允許的那一天」的 0 點～結束也算（星期五 23:55 之後，星期一 00:00 就在時段裡）
+                        if (crossing)
+                        {
+                            DateTime m = c.Date.AddDays(d);
+                            if (m >= c && DayAllowed(e, m) && InWindow(e, m)) return m;
+                        }
                         DateTime s = c.Date.AddDays(d).AddMinutes(e.HasWindow ? e.WindowStart : 0);
                         if (s >= c && DayAllowed(e, s) && InWindow(e, s)) return s;
                     }

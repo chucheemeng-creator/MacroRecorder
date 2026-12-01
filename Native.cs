@@ -309,7 +309,7 @@ namespace MacroRecorder
         {
             if (pid == 0) return -1;
             IntPtr hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
-            if (hp == IntPtr.Zero) return -1;
+            if (hp == IntPtr.Zero) return Marshal.GetLastWin32Error() == 5 ? 1 : -1;     // 5 = 拒絕存取（受保護的程式）：當成比我們高的權限
             try
             {
                 IntPtr ht;
@@ -515,10 +515,34 @@ namespace MacroRecorder
         //   2. 標題相符：去掉 Sandboxie 加在標題的 [#] 之後，包含錄製時的標題
         public static bool SameWindowKind(IntPtr h, WindowRef w)
         {
-            if (w.ClassName != "" && GetClass(h) == w.ClassName) return true;
             string want = StripBoxMarks(w.Title);
-            if (want.Length < 2) return false;
-            return StripBoxMarks(GetTitle(h)).IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0;
+            bool titleOk = want.Length >= 2 && StripBoxMarks(GetTitle(h)).IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0;
+            if (w.ClassName != "" && GetClass(h) == w.ClassName)
+            {
+                if (!IsSharedClass(w.ClassName)) return true;
+                // 很多程式共用的視窗類別（Chrome / Edge / VS Code / Discord 都是 Chrome_WidgetWin_1）：
+                // 光是類別相同不夠，還要標題相符或同一個程式，免得綁到別的程式的視窗亂點
+                return titleOk || string.Equals(GetProcessName(h, null), w.Process, StringComparison.OrdinalIgnoreCase);
+            }
+            return titleOk;
+        }
+
+        // 不同程式常常共用的視窗類別
+        static bool IsSharedClass(string cls)
+        {
+            if (cls.StartsWith("Chrome_WidgetWin", StringComparison.Ordinal) || cls.EndsWith("QWindowIcon", StringComparison.Ordinal)) return true;
+            switch (cls)
+            {
+                case "ApplicationFrameWindow":
+                case "Windows.UI.Core.CoreWindow":
+                case "UnityWndClass":
+                case "SDL_app":
+                case "GLFW30":
+                case "MozillaWindowClass":
+                case "CabinetWClass":
+                    return true;
+            }
+            return false;
         }
 
         // Sandboxie 會在標題前後加上 [沙盒名稱]：去掉方括號和裡面的字

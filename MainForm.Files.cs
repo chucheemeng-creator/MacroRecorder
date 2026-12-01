@@ -85,9 +85,10 @@ namespace MacroRecorder
 
             List<string> loaded = new List<string>();
             List<string> problems = new List<string>();
+            int ti = 0;      // 下一個要用的巨集格：被拒絕或讀不進來的檔案不佔格子
             for (int i = 0; i < files.Length; i++)
             {
-                if (i >= targets.Count)
+                if (ti >= targets.Count)
                 {
                     problems.Add(Path.GetFileName(files[i]) + L.T("：沒有空的巨集格了", ": no empty slot left"));
                     continue;
@@ -111,8 +112,9 @@ namespace MacroRecorder
                 }
                 try
                 {
-                    targets[i].Load(files[i]);
-                    loaded.Add(targets[i].Hotkey() + " ← " + Path.GetFileName(files[i]));
+                    targets[ti].Load(files[i]);
+                    loaded.Add(targets[ti].Hotkey() + " ← " + Path.GetFileName(files[i]));
+                    ti++;
                 }
                 catch (Exception ex)
                 {

@@ -54,6 +54,7 @@ namespace MacroRecorder
         MacroSlot.Snapshot recSnapshot;   // 錄製前的狀態（有錄到東西才放進復原紀錄）
         bool recCleared;
         HashSet<int> heldHotkeys = new HashSet<int>();
+        int heldStamp;             // heldHotkeys 最後一次有動靜的時間；放開時的 KeyUp 漏收（UAC、鎖定畫面…）時，過幾秒自動清掉，不會一直吃掉那個鍵
         HashSet<int> recDownKeys = new HashSet<int>();      // 錄製中按下、還沒放開的鍵
         Dictionary<int, uint> recPendingPid = new Dictionary<int, uint>();   // 視窗編號 → 還沒查程式名稱的 pid
         int hookReinstalls;              // 錄製中滑鼠掛鉤失效、重新安裝的次數
@@ -327,7 +328,12 @@ namespace MacroRecorder
             flowMenu.DropDownItems.Add(L.T("迴圈…", "Loop…"), null, delegate { InsertCondition(ConditionKind.Loop); });
             flowMenu.DropDownItems.Add(L.T("跳出迴圈", "Break loop"), null, delegate { InsertBreak(); });
             flowMenu.DropDownItems.Add(L.T("計數…", "Counter…"), null, delegate { InsertCounter(); });
+            flowMenu.DropDownItems.Add(L.T("讀取資料…", "Read data…"), null, delegate { InsertReadData(); });
             flowMenu.DropDownItems.Add(L.T("呼叫巨集…", "Call macro…"), null, delegate { InsertCallMacro(); });
+            flowMenu.DropDownItems.Add(new ToolStripSeparator());
+            flowMenu.DropDownItems.Add(L.T("執行程式…", "Run program…"), null, delegate { InsertWindowAction(EventType.RunProgram); });
+            flowMenu.DropDownItems.Add(L.T("等待視窗…", "Wait for window…"), null, delegate { InsertWindowAction(EventType.WaitWindow); });
+            flowMenu.DropDownItems.Add(L.T("切換視窗…", "Switch window…"), null, delegate { InsertWindowAction(EventType.ActivateWindow); });
             flowMenu.DropDownItems.Add(new ToolStripSeparator());
             flowMenu.DropDownItems.Add(L.T("等待圖片…", "Wait for image…"), null, delegate { InsertCondition(ConditionKind.WaitColor, true); });
             flowMenu.DropDownItems.Add(L.T("找圖點擊…", "Find and click image…"), null, delegate { InsertClickImage(); });
@@ -637,6 +643,7 @@ namespace MacroRecorder
         void OnUiTick()
         {
             uiTicks++;
+            if (heldHotkeys.Count > 0 && unchecked(Environment.TickCount - heldStamp) > 5000) heldHotkeys.Clear();
             if (recording)
             {
                 ResolvePendingWindows();

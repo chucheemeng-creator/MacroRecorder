@@ -145,7 +145,7 @@ namespace MacroRecorder
 
         void StartRecording()
         {
-            if (recording || playing) return;
+            if (recording || playing || imeTesting) return;
             CancelAutoRun(null);
 
             recSnapshot = cur.Take(L.T("錄製", "Record"));
@@ -194,12 +194,16 @@ namespace MacroRecorder
             recWatch.Start();
             lastEventMs = 0;
             lastMoveMs = -100000;
+            recStopping = false;
+            list.VirtualListSize = recSlot.Events.Count;      // 錄製中清單不顯示「（加到最後）」那一行
             recording = true;
             UpdateUi();
             SetStatus(recSlot.Label() + L.Fmt(" 錄製中…（按 {0} 停止）", " recording… ({0} to stop)", HotkeyUtil.Text(hkRecord)));
 
             MinimizeForWork();
         }
+
+        bool recStopping;          // 已經按了錄製 / 停止熱鍵、還沒處理完：不再收新動作（不然放開 Ctrl / Shift 的 KeyUp 會錄進去）
 
         void StopRecording()
         {
@@ -431,7 +435,7 @@ namespace MacroRecorder
 
                         // 熱鍵放開、或按住不放的自動重複：吃掉
                         if (up && heldHotkeys.Remove(vk)) return new IntPtr(1);
-                        if (down && heldHotkeys.Contains(vk)) return new IntPtr(1);
+                        if (down && heldHotkeys.Contains(vk)) { heldStamp = Environment.TickCount; return new IntPtr(1); }
 
                         if (down && !capturingHotkeys)
                         {
@@ -443,6 +447,7 @@ namespace MacroRecorder
                             if (!recording && key >= Keys.F1 && key <= Keys.F12 && ctrl && alt)
                             {
                                 heldHotkeys.Add(vk);
+                                heldStamp = Environment.TickCount;
                                 int number = vk - (int)Keys.F1 + 1;
                                 BeginInvoke(new MethodInvoker(delegate { OnSlotHotkey(number); }));
                                 return new IntPtr(1);
@@ -459,6 +464,8 @@ namespace MacroRecorder
                             if (which >= 0)
                             {
                                 heldHotkeys.Add(vk);
+                                heldStamp = Environment.TickCount;
+                                if (recording && (which == HkRecord || which == HkStop)) recStopping = true;
                                 int w = which;
                                 BeginInvoke(new MethodInvoker(delegate { OnHotkey(w); }));
                                 return new IntPtr(1);
@@ -470,7 +477,7 @@ namespace MacroRecorder
                             return Native.CallNextHookEx(kbHook, nCode, wParam, lParam);
                         if (recording && down) recDownKeys.Add(vk);
 
-                        if (recording && (down || up))
+                        if (recording && !recStopping && (down || up))
                         {
                             MacroEvent e = new MacroEvent();
                             e.Type = down ? EventType.KeyDown : EventType.KeyUp;
@@ -491,7 +498,7 @@ namespace MacroRecorder
             lastMouseHookTick = Environment.TickCount;
             try
             {
-                if (nCode >= 0 && recording)
+                if (nCode >= 0 && recording && !recStopping)
                 {
                     Native.MSLLHOOKSTRUCT m = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
                     if (m.dwExtraInfo != Native.MagicExtraInfo)

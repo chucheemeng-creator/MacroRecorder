@@ -1663,6 +1663,9 @@ namespace MacroRecorderTests
             si.Days = 127; si.WindowStart = 22 * 60; si.WindowEnd = 6 * 60;
             Check("跨過半夜的時段 22:00–06:00", Scheduler.NextRun(si, fri.AddHours(5).AddMinutes(55)) == fri.AddHours(22)
                 && Scheduler.NextRun(si, fri.AddHours(23)) == fri.AddHours(23).AddMinutes(10));
+            si.Days = 31;
+            Check("跨夜時段 + 星期一到五：星期五深夜之後，星期一 00:00 就在時段裡", Scheduler.NextRun(si, fri.AddHours(23).AddMinutes(55)) == fri.AddDays(3), Scheduler.NextRun(si, fri.AddHours(23).AddMinutes(55)).ToString());
+            si.Days = 127;
 
             // 每秒檢查
             sd = new ScheduleEntry(); sd.Kind = ScheduleKind.Daily; sd.TimeOfDay = 8 * 60;

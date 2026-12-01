@@ -281,6 +281,7 @@ namespace MacroRecorder
         {
             AppPaths.WriteAllTextSafe(path, ToText());
             File = path;
+            MissingFile = "";
             Dirty = false;
         }
 

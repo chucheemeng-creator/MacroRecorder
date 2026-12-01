@@ -164,6 +164,7 @@ namespace MacroRecorder
                 // 播放執行緒來不及收尾（不應該發生）：替它放開滑鼠鍵和修飾鍵，免得結束後卡住
                 Native.ReleaseStuckInput();
             }
+            SavePendingCounters();      // 播放中結束程式：播放執行緒收尾後，來不及由 Ui(...) 存的計數在這裡存
             playLog.Close();
             RemoveMouseHook();
             if (kbHook != IntPtr.Zero)
@@ -764,7 +765,10 @@ namespace MacroRecorder
             AppPaths.RecoverFolder(recoveryDir);
             AppPaths.RecoverFolder(Path.GetDirectoryName(AppDataConfigPath()));
             string path = LocalConfigPath();
-            if (!AppPaths.FileExists(path)) path = AppDataConfigPath();
+            string alt = AppDataConfigPath();
+            if (!AppPaths.FileExists(path)) path = alt;
+            // 程式資料夾不能寫入時設定存在 AppData：兩邊都有的話用比較新的那一個（不然永遠讀到唯讀資料夾裡的舊檔）
+            else if (AppPaths.FileExists(alt) && File.GetLastWriteTimeUtc(alt) > File.GetLastWriteTimeUtc(path)) path = alt;
             if (!AppPaths.FileExists(path)) return;
 
             try

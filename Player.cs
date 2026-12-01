@@ -421,6 +421,7 @@ namespace MacroRecorder
                             double t0 = sw.Elapsed.TotalMilliseconds;
                             TypeText(ExpandCounters(e.Text), e.Data / speed);
                             target += sw.Elapsed.TotalMilliseconds - t0;
+                            CheckSendFailures();
                             if (stopRequested) break;
                             pc++;
                             continue;
@@ -635,6 +636,7 @@ namespace MacroRecorder
                                 fy + (cs != null ? ImageScale.Pos(cs.ClickDY, lastScale) : 0));
                             Trace(ActionText(e) + "  → " + lastImageNote + note);
                             target += sw.Elapsed.TotalMilliseconds - t0;
+                            CheckSendFailures();
                             if (stopRequested) break;
                             pc++;
                             continue;
@@ -1893,6 +1895,7 @@ namespace MacroRecorder
                 int n = kind == ClickKind.Double ? 2 : 1;
                 for (int i = 0; i < n; i++)
                 {
+                    if (i > 0 && stopRequested) break;      // 雙擊的第一下之後按了停止：不要再點第二下
                     host.SendMouse(x, y, abs | down, 0);
                     WaitUntil(Stopwatch.StartNew(), Jitter(50));        // 按住一下才放開，像真的點擊
                     host.SendMouse(x, y, abs | up, 0);
@@ -2341,6 +2344,7 @@ namespace MacroRecorder
             else Log(At() + "  " + L.T("使用者暫停", "Paused by the user"));
             while (true)
             {
+                why = pauseWhy;      // 倒數繼續時又按了暫停：狀態文字要跟著變成「已暫停」
                 string cnt = CounterSummary();
                 string info = why == 0
                     ? L.Fmt("{0}：已暫停（按 {1} 繼續、按 {2} 停止）", "{0}: paused ({1} to continue, {2} to stop)",

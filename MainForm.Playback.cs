@@ -33,7 +33,7 @@ namespace MacroRecorder
         // stepping：單步執行（第一個動作之前就停下來）
         void StartPlayback(MacroSlot slot, PlayRange range, IList<int> rows, bool stepping)
         {
-            if (recording || playing) return;
+            if (recording || playing || imeTesting) return;
             CancelAutoRun(null);
             if (slot.IsEmpty)
             {
@@ -161,7 +161,8 @@ namespace MacroRecorder
             SetStatus(job.Label + (range != PlayRange.All ? L.T("（", " (") + notes[0] + L.T("）", ")") : "")
                 + L.Fmt(" 播放中…（按 {0} 停止）", " playing… ({0} to stop)", job.StopKeyText));
 
-            MinimizeForWork();
+            // 綁定前景視窗要倒數時先不縮小：縮小後使用者看不到倒數提示，焦點也會自己跳走
+            if (job.BindCountdownMs <= 0) MinimizeForWork();
 
             playClock = Stopwatch.StartNew();
             playThread = new Thread(delegate()
@@ -182,22 +183,34 @@ namespace MacroRecorder
                     catch { }
                 }
                 if (r == null) r = new PlayResult();
+                // 先記下來：程式在播放中被關掉時，UI 執行緒卡在等播放執行緒結束，下面的 Ui(...) 不會執行，要由 OnFormClosing 補存
+                if (keepCounters && r.CounterValues.Count > 0) { pendingCounterSlot = slot; pendingCounterValues = r.CounterValues; }
                 Ui(delegate
                 {
-                    // 計數跨次累積：不管正常結束、停止或出錯都存起來
-                    if (keepCounters && r.CounterValues.Count > 0)
-                    {
-                        string err = slot.SaveCounters(r.CounterValues);
-                        if (err != "")
-                            playLog.Write(L.T("計數存檔失敗（這次的計數只保留到程式關閉）：", "Could not save the counters (they are kept only until the program closes): ") + err);
-                        else if (slot.File == "")
-                            playLog.Write(L.T("巨集還沒存檔：累積的計數先放在記憶體，存檔後才會寫成檔案。", "The macro is not saved yet: counters are kept in memory and written to a file after you save the macro."));
-                    }
+                    SavePendingCounters();   // 計數跨次累積：不管正常結束、停止或出錯都存起來
                     PlaybackFinished(job.Label, r.Rounds, r.Cancelled, r.Error, r.Counters);
                 });
             });
             playThread.IsBackground = true;
             playThread.Start();
+        }
+
+        MacroSlot pendingCounterSlot;
+        List<KeyValuePair<string, long>> pendingCounterValues;
+
+        // 把播放結束時的計數存起來（只存一次）
+        void SavePendingCounters()
+        {
+            MacroSlot slot = pendingCounterSlot;
+            List<KeyValuePair<string, long>> values = pendingCounterValues;
+            pendingCounterSlot = null;
+            pendingCounterValues = null;
+            if (slot == null || values == null) return;
+            string err = slot.SaveCounters(values);
+            if (err != "")
+                playLog.Write(L.T("計數存檔失敗（這次的計數只保留到程式關閉）：", "Could not save the counters (they are kept only until the program closes): ") + err);
+            else if (slot.File == "")
+                playLog.Write(L.T("巨集還沒存檔：累積的計數先放在記憶體，存檔後才會寫成檔案。", "The macro is not saved yet: counters are kept in memory and written to a file after you save the macro."));
         }
 
         Stopwatch playClock = new Stopwatch();   // 這次播放花了多久（通知用）

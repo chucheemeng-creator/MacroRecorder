@@ -188,7 +188,8 @@ namespace MacroRecorder
         public string WindowAtDescription(Native.POINT p)
         {
             IntPtr cover = Native.GetAncestor(Native.WindowFromPoint(p), Native.GA_ROOT);
-            return Native.GetProcessName(cover, pidNames) + " " + Native.GetTitle(cover);
+            if (cover == IntPtr.Zero) return L.T("（未知視窗）", "(unknown window)");
+            return (Native.GetProcessName(cover, pidNames) + " " + Native.GetTitle(cover)).Trim();
         }
     }
 }
