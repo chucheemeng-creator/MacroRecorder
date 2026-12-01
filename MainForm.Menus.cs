@@ -18,7 +18,7 @@ namespace MacroRecorder
         readonly List<KeyValuePair<ToolStripMenuItem, CheckBox>> optionItems = new List<KeyValuePair<ToolStripMenuItem, CheckBox>>();
         readonly List<ToolStripMenuItem> langItems = new List<ToolStripMenuItem>();
 
-        bool Idle { get { return !recording && !playing && !imeTesting; } }
+        bool Idle { get { return !recording && !playing; } }
         bool HasActions { get { return !cur.IsEmpty; } }
         bool HasSelection { get { return SelectedRows().Count > 0; } }
 
@@ -114,7 +114,6 @@ namespace MacroRecorder
             ToolStripItemCollection t = TopMenu(bar, L.T("工具(&T)", "&Tools")).DropDownItems;
             Mi(t, L.T("熱鍵設定…", "Hotkeys…"), "", EditHotkeys, () => Idle);
             Mi(t, L.T("定時執行…", "Scheduled runs…"), "", EditSchedules, () => !recording);
-            Mi(t, L.T("測試輸入法切換…", "Test IME switching…"), "", TestImeSwitch, () => Idle);
             Sep(t);
             ToolStripMenuItem tOpt = Sub(t, L.T("選項", "Options"));
             Opt(tOpt, chkMinimize, null);

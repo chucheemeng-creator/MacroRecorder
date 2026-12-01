@@ -33,7 +33,7 @@ namespace MacroRecorder
         // stepping：單步執行（第一個動作之前就停下來）
         void StartPlayback(MacroSlot slot, PlayRange range, IList<int> rows, bool stepping)
         {
-            if (recording || playing || imeTesting) return;
+            if (recording || playing) return;
             CancelAutoRun(null);
             if (slot.IsEmpty)
             {

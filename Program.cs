@@ -1,4 +1,4 @@
-﻿// 按鍵精靈 MacroRecorder v4.82
+﻿// 按鍵精靈 MacroRecorder v4.83
 // C# WinForms 程式：錄製鍵盤與滑鼠動作，然後重複播放。
 //
 // 熱鍵（全域，任何視窗下都有效；前三組可在「熱鍵設定」裡改）：
@@ -25,7 +25,6 @@
 //   Player.cs                 播放引擎（只透過 IPlaybackHost 和 Windows 打交道）
 //   WindowsPlaybackHost.cs    播放引擎在 Windows 上實際送出按鍵、滑鼠、讀顏色
 //   PlaybackLog.cs            播放紀錄（每天一個檔案）、讀取 / 切換輸入法狀態
-//   MainForm.ImeTest.cs       測試輸入法切換（查不同輸入法的反應）
 //   MainForm*.cs              主視窗，依功能分成幾個檔案（partial class）
 //   EditEventForm.cs          修改單一動作的對話框
 //   InsertDialogs.cs          插入滑鼠 / 鍵盤動作的對話框
@@ -178,6 +177,7 @@
 //       (9) 綁定前景視窗要倒數時，先不縮小主視窗；(10) 多檔開啟時，被拒絕或讀不進來的檔案不佔巨集格；(11) 動作清單右鍵選單補上讀取資料、執行程式、等待視窗、切換視窗；
 //       (12) 小修：權限不足時視為提權程式、被擋住的視窗說明不再是空白、開始錄製時清單行數立刻更新、存檔後清掉「找不到」標記
 // v4.82：錄製中也能用「暫停 / 繼續」鍵（預設 Pause，按鈕、選單、系統匣也行）：暫停時不錄任何動作，輸入密碼等不想錄下來的事用；暫停前按著的鍵和滑鼠鍵會先放開，繼續時暫停的時間不算進延遲；系統匣圖示變橘色
+// v4.83：移除除錯用的「測試輸入法切換」（MainForm.ImeTest.cs）；輸入法的讀取與切換（播放時自動切英數）不受影響
 //
 // 只用到 C# 5 語法，Windows 內建的 .NET Framework 編譯器就能直接編譯（見 build.bat），
 // 也可以用附帶的 MacroRecorder.csproj（.NET 11）建置。
@@ -198,7 +198,7 @@ namespace MacroRecorder
     internal static class Program
     {
         // 版本號：視窗標題和 backup.bat 都從這一行讀取，改版時只要改這裡
-        public const string Version = "4.82";      // MacroRecorder.csproj 的 <Version> 也要一起改
+        public const string Version = "4.83";      // MacroRecorder.csproj 的 <Version> 也要一起改
 
         // 同一個 Windows 使用者只能執行一份（不管 exe 放在哪個資料夾），
         // 否則兩份程式會同時攔截熱鍵，同一個巨集被播放兩次

@@ -57,7 +57,7 @@ namespace MacroRecorder
         // 正在做別的事：錄製、播放、倒數、對話框開著
         bool BusyForSchedule()
         {
-            return recording || playing || autoRunTimer != null || modalDepth > 0 || imeTesting
+            return recording || playing || autoRunTimer != null || modalDepth > 0
                 || Application.OpenForms.Count > 1;
         }
 

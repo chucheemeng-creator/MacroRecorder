@@ -145,7 +145,7 @@ namespace MacroRecorder
 
         void StartRecording()
         {
-            if (recording || playing || imeTesting) return;
+            if (recording || playing) return;
             CancelAutoRun(null);
 
             recSnapshot = cur.Take(L.T("錄製", "Record"));
