@@ -1,0 +1,50 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  # 給朋友的版本：用 Windows 內建的 .NET Framework 編譯器（C# 5），和 build.bat / run_tests.bat 做一樣的事
+  csc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build MacroRecorder.exe (csc.exe)
+        shell: cmd
+        run: |
+          set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+          "%CSC%" /nologo /target:winexe /optimize+ /codepage:65001 /win32icon:app.ico /resource:app.ico,MacroRecorder.app.ico /out:MacroRecorder.exe *.cs
+          if errorlevel 1 exit /b 1
+
+      - name: Build and run engine tests (zh)
+        shell: cmd
+        run: |
+          set CSC=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe
+          "%CSC%" /nologo /target:exe /codepage:65001 /main:MacroRecorderTests.TestMain /out:tests\EngineTests.exe *.cs tests\EngineTests.cs
+          if errorlevel 1 exit /b 1
+          chcp 65001 >nul
+          tests\EngineTests.exe
+          if errorlevel 1 exit /b 1
+
+      - name: Run engine tests (en)
+        shell: cmd
+        run: |
+          chcp 65001 >nul
+          tests\EngineTests.exe en
+          if errorlevel 1 exit /b 1
+
+  # 自己用的版本：.NET SDK
+  dotnet:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Build (net11.0-windows)
+        run: dotnet build MacroRecorder.csproj -c Release
