@@ -13,7 +13,7 @@ namespace MacroRecorder
         public const Keys DefaultRecord = Keys.Control | Keys.Shift | Keys.F9;
         public const Keys DefaultPlay = Keys.Control | Keys.Shift | Keys.F10;
         public const Keys DefaultStop = Keys.F11;     // 只在錄製、播放中才攔截，平常不影響其他程式
-        public const Keys DefaultPause = Keys.Pause;  // 暫停 / 繼續：只在播放中才攔截
+        public const Keys DefaultPause = Keys.Pause;  // 暫停 / 繼續：只在錄製或播放中才攔截
         public const Keys DefaultStep = Keys.F8;      // 單步：只在播放中攔截；按鍵精靈視窗裡也可以用來開始單步
                                                       //（不用 F10：Windows 視窗按 F10 會跳到選單列）
         public const Keys DefaultBreakpoint = Keys.F9; // 中斷點：只在按鍵精靈視窗裡有效
@@ -173,7 +173,7 @@ namespace MacroRecorder
             AddRow(L.T("開始 / 停止錄製", "Start / stop recording"), txtRec);
             AddRow(L.T("播放選取的巨集", "Play the selected macro"), txtPlay);
             AddRow(L.T("停止（只在錄製、播放中有效）", "Stop (only while recording or playing)"), txtStop);
-            AddRow(L.T("暫停 / 繼續（只在播放中有效）", "Pause / continue (only while playing)"), txtPause);
+            AddRow(L.T("暫停 / 繼續（錄製或播放中有效）", "Pause / continue (while recording or playing)"), txtPause);
             AddRow(L.T("單步（播放中；或在按鍵精靈視窗裡開始單步）", "Step (while playing; or start stepping in the Macro Recorder window)"), txtStep);
             AddRow(L.T("中斷點（只在按鍵精靈視窗裡有效）", "Breakpoint (only in the Macro Recorder window)"), txtBreak);
             AddHint(L.T("點一下欄位，再按下想要的組合鍵。巨集格固定使用 Ctrl+Alt+F1～F12。",
@@ -182,8 +182,8 @@ namespace MacroRecorder
                 "Avoid Windows shortcuts (Alt+F4, Alt+Tab, Ctrl+Esc, Ctrl+Shift+Esc, Ctrl+Alt+Del and so on are refused); Win key combinations (such as Win+L) cannot be used. Also avoid common program shortcuts (such as Ctrl+C, Ctrl+S): the record and play keys are always captured, so that program would no longer receive them."));
             AddHint(L.T("「停止」只在錄製、播放或倒數中才會攔截，平常這個鍵照常給其他程式使用。",
                 "\"Stop\" is only captured while recording, playing or counting down; otherwise the key works normally in other programs."));
-            AddHint(L.T("「暫停 / 繼續」也只在播放中攔截。按「繼續」後會倒數 3 秒才接著播。",
-                "\"Pause / continue\" is also only captured while playing. After continuing, playback resumes after a 3-second countdown."));
+            AddHint(L.T("「暫停 / 繼續」只在錄製或播放中攔截。播放時按「繼續」後會倒數 3 秒才接著播；錄製時暫停，現在做的事（例如輸入密碼）都不會錄下來。",
+                "\"Pause / continue\" is only captured while recording or playing. When playing, it resumes after a 3-second countdown. When recording, nothing you do while paused (for example typing a password) is recorded."));
 
             Button reset = new Button();
             reset.Text = L.T("還原預設值", "Restore defaults");

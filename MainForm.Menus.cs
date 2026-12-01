@@ -96,7 +96,7 @@ namespace MacroRecorder
             miPlay = Mi(p, L.T("播放", "Play"), HotkeyUtil.Text(hkPlay), delegate { StartPlayback(cur); }, () => Idle && HasActions);
             Mi(p, L.T("從這裡開始播放（一輪）", "Play from here (one round)"), "", PlayFromSelection, () => Idle && HasSelection);
             Mi(p, L.T("只播放選取的動作（一輪）", "Play only the selected actions (one round)"), "", PlaySelection, () => Idle && HasSelection);
-            miPause = Mi(p, L.T("暫停", "Pause"), HotkeyUtil.Text(hkPause), TogglePause, () => playing);
+            miPause = Mi(p, L.T("暫停", "Pause"), HotkeyUtil.Text(hkPause), TogglePause, () => playing || recording);
             miStep = Mi(p, L.T("單步執行", "Step"), HotkeyUtil.Text(hkStep), StepPlayback, () => playing || (Idle && HasActions));
             miStop = Mi(p, L.T("停止", "Stop"), HotkeyUtil.Text(hkStop), StopAll, () => recording || playing || autoRunTimer != null);
             Sep(p);
@@ -214,7 +214,7 @@ namespace MacroRecorder
                 miPause.ShortcutKeyDisplayString = HotkeyUtil.Text(hkPause);
                 miStep.ShortcutKeyDisplayString = HotkeyUtil.Text(hkStep);
                 miBreak.ShortcutKeyDisplayString = HotkeyUtil.Text(hkBreak);
-                miPause.Text = playing && player != null && player.Paused ? L.T("繼續", "Continue") : L.T("暫停", "Pause");
+                miPause.Text = (recording && recPaused) || (playing && player != null && player.Paused) ? L.T("繼續", "Continue") : L.T("暫停", "Pause");
             }
             if (miDisable != null)
             {

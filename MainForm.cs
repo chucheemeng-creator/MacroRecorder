@@ -511,12 +511,13 @@ namespace MacroRecorder
             btnPlay.Text = L.T("▶ 播放", "▶ Play");
             btnStop.Text = L.T("■ 停止", "■ Stop");
             bool paused = playing && player != null && player.Paused;
-            btnPause.Text = paused ? L.T("▶ 繼續", "▶ Continue") : L.T("❚❚ 暫停", "❚❚ Pause");
-            btnPause.Enabled = playing;
+            bool recPause = recording && recPaused;
+            btnPause.Text = paused || recPause ? L.T("▶ 繼續", "▶ Continue") : L.T("❚❚ 暫停", "❚❚ Pause");
+            btnPause.Enabled = playing || recording;
             btnStep.Enabled = playing || (idle && has);
             SetTip(btnStep, L.T("單步執行：執行一個動作就停下來（", "Step: run one action, then stop (") + HotkeyUtil.Text(hkStep)
                 + L.Fmt("）。還沒播放時，從選取的那一行（沒選就從頭）開始單步。{0} 設中斷點。", "). When not playing, starts stepping from the selected row (or the start). {0} sets a breakpoint.", HotkeyUtil.Text(hkBreak)));
-            SetTip(btnPause, (paused ? L.T("繼續播放", "Continue playback") : L.T("暫停播放", "Pause playback")) + L.T("（", " (") + HotkeyUtil.Text(hkPause) + L.T("）", ")"));
+            SetTip(btnPause, (recording ? (recPause ? L.T("繼續錄製", "Resume recording") : L.T("暫停錄製（輸入密碼等不想錄下來的時候）", "Pause recording (for passwords and the like)")) : (paused ? L.T("繼續播放", "Continue playback") : L.T("暫停播放", "Pause playback"))) + L.T("（", " (") + HotkeyUtil.Text(hkPause) + L.T("）", ")"));
             SetTip(btnRecord, (recording ? L.T("停止錄製", "Stop recording") : L.T("開始錄製", "Start recording")) + L.T("（", " (") + HotkeyUtil.Text(hkRecord) + L.T("）", ")"));
             SetTip(btnPlay, L.T("播放目前這一格", "Play the selected slot") + L.T("（", " (") + HotkeyUtil.Text(hkPlay) + L.T("；Ctrl+Alt+F1～F12 播放第 1～12 格）", "; Ctrl+Alt+F1–F12 plays slot 1–12)"));
             SetTip(btnStop, L.T("停止錄製或播放", "Stop recording or playback") + L.T("（", " (") + HotkeyUtil.Text(hkStop) + L.T("）", ")"));
@@ -534,7 +535,7 @@ namespace MacroRecorder
             slotList.Enabled = !recording;
 
             Text = L.T("按鍵精靈 v", "Macro Recorder v") + Program.Version + " - " + cur.Label() + (cur.Dirty ? " *" : "") + AdminSuffix()
-                + (paused ? L.T("（暫停中）", " (paused)") : "");
+                + (paused ? L.T("（暫停中）", " (paused)") : recPause ? L.T("（錄製暫停中）", " (recording paused)") : "");
 
             depthCache = null;
             if (!recording && list.VirtualListSize != ListRows)

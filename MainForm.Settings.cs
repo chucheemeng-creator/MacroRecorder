@@ -286,9 +286,9 @@ namespace MacroRecorder
             m.Items.Add(quiet);
             m.Items.Add(new ToolStripSeparator());
 
-            if (playing)
+            if (playing || recording)
             {
-                bool paused = player != null && player.Paused;
+                bool paused = recording ? recPaused : player != null && player.Paused;
                 m.Items.Add(new ToolStripMenuItem(string.Format(paused ? L.T("繼續 ({0})", "Continue ({0})") : L.T("暫停 ({0})", "Pause ({0})"),
                     HotkeyUtil.Text(hkPause)), null, delegate { TogglePause(); }));
             }
@@ -304,11 +304,11 @@ namespace MacroRecorder
         {
             if (tray == null) return;
             bool paused = playing && player != null && player.Paused;
-            Icon want = recording ? iconRecord : paused ? iconPause : playing ? iconPlay : iconIdle;
+            Icon want = recording ? (recPaused ? iconPause : iconRecord) : paused ? iconPause : playing ? iconPlay : iconIdle;
             if (tray.Icon != want) tray.Icon = want;
 
             string text = L.T("按鍵精靈", "Macro Recorder") + AdminSuffix() + (chkQuiet.Checked ? L.T("（安靜）", " (quiet)") : "");
-            if (recording) text += L.T(" - 錄製中 ", " - recording ") + recSlot.Label();
+            if (recording) text += (recPaused ? L.T(" - 錄製暫停中 ", " - recording paused ") : L.T(" - 錄製中 ", " - recording ")) + recSlot.Label();
             else if (paused && playSlot != null) text += L.T(" - 暫停中 ", " - paused ") + playSlot.Label();
             else if (playing && playSlot != null) text += L.T(" - 播放中 ", " - playing ") + playSlot.Label();
             if (text.Length > 63) text = text.Substring(0, 63);   // 系統匣提示最多 63 字

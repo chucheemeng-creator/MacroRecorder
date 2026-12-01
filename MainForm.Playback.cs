@@ -511,6 +511,7 @@ namespace MacroRecorder
         // 暫停 / 繼續播放（熱鍵、工具列、選單、系統匣共用）
         void TogglePause()
         {
+            if (recording) { ToggleRecordPause(); return; }      // 錄製中：暫停 / 繼續錄製（輸入密碼時不想錄下來）
             Player pl = player;
             if (!playing || pl == null) return;
             bool paused = pl.TogglePause();

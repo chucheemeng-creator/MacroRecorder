@@ -1,4 +1,4 @@
-# 按鍵精靈 MacroRecorder
+﻿# 按鍵精靈 MacroRecorder
 
 Windows 用的鍵盤與滑鼠巨集工具：錄製動作，之後重複播放。介面有中文與英文。
 A keyboard and mouse macro recorder / player for Windows (WinForms). The UI is available in Traditional Chinese and English.
@@ -25,6 +25,7 @@ A keyboard and mouse macro recorder / player for Windows (WinForms). The UI is a
 | Ctrl+Shift+F9 | 開始 / 停止錄製 |
 | Ctrl+Shift+F10 | 播放選取的巨集 |
 | F11 | 停止（只在錄製、播放、倒數中攔截） |
+| Pause | 暫停 / 繼續（錄製或播放中）。錄製時暫停，輸入密碼等不想錄下來的事就不會被記錄 |
 | Ctrl+Alt+F1 ~ F12 | 播放第 1 ~ 12 格的巨集 |
 
 第 12 格是「啟動巨集」：程式啟動後倒數 5 秒自動執行，啟動時按住 Shift 可略過。
@@ -50,7 +51,7 @@ dotnet build MacroRecorder.csproj -c Release
 ## 安全注意事項
 
 - **巨集檔等於可執行內容。** 「執行程式」動作可以執行任何程式、開啟任何檔案或網址。開啟含這個動作的 `.mcr` 時，程式會先列出它要執行什麼並詢問，請只載入你信任的檔案。
-- **錄製會記下所有按鍵，包含密碼。** 巨集檔與自動備份（`recovery\` 資料夾）都是明文，不要錄製輸入密碼的過程，也不要把含密碼的巨集分享出去。
+- **錄製會記下所有按鍵，包含密碼。** 巨集檔與自動備份（`recovery\` 資料夾）都是明文。輸入密碼前請先按「暫停」鍵暫停錄製，輸入完再按一次繼續；也不要把含密碼的巨集分享出去。
 - 「延遲隨機」、「點擊偏移」、「滑鼠擬人移動」只是讓動作更自然。若用在線上遊戲或網站，請自行確認是否符合該服務的使用條款。
 
 ## 授權
