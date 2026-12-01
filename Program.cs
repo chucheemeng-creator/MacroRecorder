@@ -1,4 +1,4 @@
-﻿// 按鍵精靈 MacroRecorder v4.78
+﻿// 按鍵精靈 MacroRecorder v4.79
 // C# WinForms 程式：錄製鍵盤與滑鼠動作，然後重複播放。
 //
 // 熱鍵（全域，任何視窗下都有效；前三組可在「熱鍵設定」裡改）：
@@ -166,6 +166,7 @@
 // v4.78：(1) 開啟含有「執行程式」動作的巨集檔時，先列出它會執行的程式 / 檔案 / 網址，問過才載入；
 //       (2) 播放時綁定前景視窗：按播放按鈕、選單開始時（本程式在最前面）先倒數 3 秒讓你點選目標視窗，倒數結束最前面的視窗優先，不符再用最近操作過的；定時 / 自動執行不倒數；
 //       (3) 讀檔錯誤訊息改成說明第幾欄、欄位名稱、看到什麼（數字太大、不認得的動作類型、S 行的數字）；動作類型不分大小寫
+// v4.79：找圖截圖與測試時，先把游標移到離圖示最遠的螢幕角落再截（截完移回原位）：滑鼠經過會變色的圖示，不再截到「滑鼠經過」的顏色，截圖和測試都是「滑鼠不在上面」的樣子
 //
 // 只用到 C# 5 語法，Windows 內建的 .NET Framework 編譯器就能直接編譯（見 build.bat），
 // 也可以用附帶的 MacroRecorder.csproj（.NET 11）建置。
@@ -186,7 +187,7 @@ namespace MacroRecorder
     internal static class Program
     {
         // 版本號：視窗標題和 backup.bat 都從這一行讀取，改版時只要改這裡
-        public const string Version = "4.78";      // MacroRecorder.csproj 的 <Version> 也要一起改
+        public const string Version = "4.79";      // MacroRecorder.csproj 的 <Version> 也要一起改
 
         // 同一個 Windows 使用者只能執行一份（不管 exe 放在哪個資料夾），
         // 否則兩份程式會同時攔截熱鍵，同一個巨集被播放兩次

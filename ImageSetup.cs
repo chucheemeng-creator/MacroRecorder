@@ -325,7 +325,7 @@ namespace MacroRecorder
             if (root != IntPtr.Zero)
             {
                 Bitmap again = null;
-                WithTargetInFront(root, delegate { again = ScreenGrab.Capture(r.X, r.Y, r.Width, r.Height); });
+                WithTargetInFront(root, r, delegate { again = ScreenGrab.Capture(r.X, r.Y, r.Width, r.Height); });
                 if (again != null)
                 {
                     using (again) fresh = ImageTemplate.FromBitmap(again);
@@ -428,24 +428,49 @@ namespace MacroRecorder
             return i >= 0 ? extraTpls[i] : tpl;
         }
 
-        // 把自己的對話框變透明、目標視窗叫到前景，做完事情再切回來
-        void WithTargetInFront(IntPtr target, MethodInvoker action)
+        // 把自己的對話框變透明、目標視窗叫到前景，做完事情再切回來。
+        // 截圖和測試時游標會停在圖示上（剛框選完，或對話框透明後游標底下就是圖示），有些圖示滑鼠經過會變色，
+        // 截到的是「滑鼠經過」的顏色，之後測試、播放時滑鼠不在上面就對不上：所以先把游標移到離 avoid 最遠的螢幕角落，
+        // 截完再移回原位。截圖和測試都走這裡，兩邊都是「滑鼠不在圖示上」的樣子
+        void WithTargetInFront(IntPtr target, Rectangle avoid, MethodInvoker action)
         {
+            Point saved = System.Windows.Forms.Cursor.Position;
             PointPicker.Ghost(dialog, true);
             if (dialog.Owner != null) PointPicker.Ghost(dialog.Owner, true);
             try
             {
+                System.Windows.Forms.Cursor.Position = FarCorner(avoid);
                 if (target != IntPtr.Zero) Native.ForceForeground(target);
                 Application.DoEvents();
-                Thread.Sleep(target != IntPtr.Zero ? 350 : 200);    // 等視窗重畫成「在前景」的樣子
+                Thread.Sleep(target != IntPtr.Zero ? 350 : 200);    // 等視窗重畫成「在前景」、沒有滑鼠經過的樣子
                 action();
             }
             finally
             {
+                System.Windows.Forms.Cursor.Position = saved;
                 if (dialog.Owner != null) PointPicker.Ghost(dialog.Owner, false);
                 PointPicker.Ghost(dialog, false);
                 dialog.Activate();
             }
+        }
+
+        // area 所在螢幕的工作區（不含工作列）裡，離 area 中心最遠的那個角落（往內縮 8 像素）
+        static Point FarCorner(Rectangle area)
+        {
+            Point center = new Point(area.X + area.Width / 2, area.Y + area.Height / 2);
+            Rectangle wa = Screen.FromPoint(center).WorkingArea;
+            Point[] corners = {
+                new Point(wa.Left + 8, wa.Top + 8), new Point(wa.Right - 8, wa.Top + 8),
+                new Point(wa.Left + 8, wa.Bottom - 8), new Point(wa.Right - 8, wa.Bottom - 8) };
+            Point best = corners[0];
+            long bestD = -1;
+            foreach (Point c in corners)
+            {
+                long dx = c.X - center.X, dy = c.Y - center.Y;
+                long d = dx * dx + dy * dy;
+                if (d > bestD) { bestD = d; best = c; }
+            }
+            return best;
         }
 
         // 文字模式開關：門檻欄位跟著啟用；容差、忽略底色在文字模式下沒用到
@@ -771,7 +796,7 @@ namespace MacroRecorder
             pct = -1;
             int[] px = null;
             Rectangle a = area;
-            WithTargetInFront(front, delegate { px = ScreenGrab.CapturePixels(a.X, a.Y, a.Width, a.Height); });
+            WithTargetInFront(front, a, delegate { px = ScreenGrab.CapturePixels(a.X, a.Y, a.Width, a.Height); });
             if (px == null) return L.T("無法擷取畫面", "could not capture the screen");
 
             int fx, fy;
