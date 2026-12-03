@@ -45,6 +45,7 @@ namespace MacroRecorder
         // mode：0 = 這個點上的視窗，1 = 游標所在的視窗，2 = 目前的前景視窗（鍵盤）
         string ElevatedTargetAt(Native.POINT p, int mode);
         void Warn(string text);                         // 提醒使用者，但不中斷播放
+        void WarnImportant(string text);                // 同上，但安靜模式也要通知
 
         void WriteLog(string text);                     // 寫進播放紀錄（前面會自動加上時間）
         KeyboardInfo Keyboard(bool readIme);            // 目前的前景程式、輸入語言、輸入法狀態；readIme = false 不問輸入法（快）；讀不到傳回 null
@@ -1611,9 +1612,10 @@ namespace MacroRecorder
         }
 
         // atInText = true：提醒內容已經寫了第幾輪第幾個動作，紀錄裡不再重複
-        void Warn(string text, bool atInText = false)
+        // important = true：安靜模式也要通知的提醒（目標程式是系統管理員身分，整個巨集可能沒效果）
+        void Warn(string text, bool atInText = false, bool important = false)
         {
-            host.Warn(text);
+            if (important) host.WarnImportant(text); else host.Warn(text);
             Log((atInText ? "" : At() + "  ") + L.T("提醒：", "Warning: ") + text);
         }
 
@@ -1628,7 +1630,7 @@ namespace MacroRecorder
             Warn(L.Fmt(
                 "「{0}」可能是以系統管理員身分執行的，Windows 會擋掉送給它的按鍵和滑鼠，播放可能沒有效果。請在按鍵精靈上按右鍵，選「以系統管理員身分執行」。",
                 "\"{0}\" may be running as administrator. Windows blocks keys and clicks sent to it, so playback may have no effect. Right-click Macro Recorder and choose \"Run as administrator\".",
-                target));
+                target), false, true);
         }
 
         // 讀條件位置現在的顏色，傳回條件是否成立；ok = false 表示找不到視窗等錯誤

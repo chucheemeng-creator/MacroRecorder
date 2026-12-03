@@ -127,6 +127,7 @@ namespace MacroRecorderTests
         public List<string> Warnings = new List<string>();
         public string ElevatedTargetAt(Native.POINT p, int mode) { return ElevatedTarget; }
         public void Warn(string text) { Warnings.Add(text); }
+        public void WarnImportant(string text) { Warnings.Add(text); }
         public List<string> LogLines = new List<string>();
         public void WriteLog(string text) { LogLines.Add(text); }
         public Func<KeyboardInfo> Kb = () => null;

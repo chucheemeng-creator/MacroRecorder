@@ -226,18 +226,19 @@ namespace MacroRecorder
 
         // 右下角通知（Windows 10 / 11 會顯示成通知卡片，也會留在通知中心）
         // 播放中的提示（暫停、中斷點、提醒）：主視窗開著（沒有縮小）時，狀態列就看得到，不另外跳出
-        void ShowPlayTip(int ms, string title, string text, ToolTipIcon icon, MethodInvoker onClick)
+        void ShowPlayTip(int ms, string title, string text, ToolTipIcon icon, MethodInvoker onClick, bool force = false)
         {
             if (Visible && WindowState != FormWindowState.Minimized && Opacity > 0) return;
-            ShowTip(ms, title, text, icon, onClick);
+            ShowTip(ms, title, text, icon, onClick, force);
         }
 
         // 安靜模式：一般通知都不跳（播完、暫停、中斷點、定時執行倒數、提醒…），內容照樣寫在狀態列和播放紀錄裡；
         // 播放出錯的通知照樣跳（按一下開啟播放紀錄）
-        void ShowTip(int ms, string title, string text, ToolTipIcon icon, MethodInvoker onClick)
+        // force = true：安靜模式也跳（系統管理員程式的提醒）
+        void ShowTip(int ms, string title, string text, ToolTipIcon icon, MethodInvoker onClick, bool force = false)
         {
             if (tray == null) return;
-            if (chkQuiet.Checked && icon != ToolTipIcon.Error) return;
+            if (chkQuiet.Checked && icon != ToolTipIcon.Error && !force) return;
             tipClick = onClick;
             tray.ShowBalloonTip(ms, PlayNotice.Cut(title, PlayNotice.MaxTitle), PlayNotice.Cut(text, PlayNotice.MaxText), icon);
         }

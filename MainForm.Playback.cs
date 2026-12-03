@@ -151,6 +151,7 @@ namespace MacroRecorder
                 delegate(string text) { Ui(delegate { SetStatus(text); }); },
                 delegate(string text) { Ui(delegate { WarnUser(text); }); },
                 playLog);
+            host.OnWarnImportant = delegate(string text) { Ui(delegate { WarnUser(text, true); }); };
             host.OnPaused = delegate(string line, string info, int why) { Ui(delegate { OnPlayerPaused(line, info, why); }); };
             Player pl = new Player(host);
             player = pl;
@@ -317,7 +318,9 @@ namespace MacroRecorder
             if (!interactive)
             {
                 WarnUser(L.Fmt("「{0}」可能是以系統管理員身分執行的，播放可能沒有效果。",
-                    "\"{0}\" may be running as administrator; playback may have no effect.", list));
+                    "\"{0}\" may be running as administrator; playback may have no effect.", list), true);
+                playLog.Write(L.Fmt("提醒：「{0}」可能是以系統管理員身分執行的，播放可能沒有效果。",
+                    "Warning: \"{0}\" may be running as administrator; playback may have no effect.", list));
                 return true;
             }
             DialogResult r = Ask(L.Fmt(
@@ -354,10 +357,11 @@ namespace MacroRecorder
         }
 
         // 狀態列 + 系統匣提示（視窗縮在系統匣時也看得到）
-        void WarnUser(string text)
+        // important = true：安靜模式也跳通知（系統管理員程式：巨集可能完全沒效果，使用者一定要知道）
+        void WarnUser(string text, bool important = false)
         {
             SetStatus(text);
-            ShowPlayTip(6000, L.T("按鍵精靈", "Macro Recorder"), text, ToolTipIcon.Warning, null);
+            ShowPlayTip(6000, L.T("按鍵精靈", "Macro Recorder"), text, ToolTipIcon.Warning, null, important);
         }
 
         // ---------------- 播放紀錄 ----------------

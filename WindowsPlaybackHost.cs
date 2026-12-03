@@ -35,6 +35,9 @@ namespace MacroRecorder
         }
 
         public void Warn(string text) { warn(text); }
+        // 安靜模式也要通知的提醒；沒設定時和 Warn 一樣
+        public Action<string> OnWarnImportant;
+        public void WarnImportant(string text) { if (OnWarnImportant != null) OnWarnImportant(text); else warn(text); }
 
         public int TakeSendFailures() { return Native.TakeSendFailures(); }
 
