@@ -575,16 +575,20 @@ namespace MacroRecorder
                         // （暫停熱鍵剛按下、暫停還沒執行的空檔：先不移除，暫停時才會補放開）
                         if (recording && up && (recPausing ? !recDownKeys.ContainsKey(vk) : !recDownKeys.Remove(vk)))
                             return Native.CallNextHookEx(kbHook, nCode, wParam, lParam);
-                        if (recording && !recPaused && !recPausing && down) recDownKeys[vk] = null;
+                        // 按住不放的自動重複（已經按著又收到按下）：Ctrl / Shift / Alt / Win 的重複沒有意義，不錄；
+                        // 一般按鍵的重複照錄（按住按鍵一直打字、連按的效果）
+                        bool autoRepeat = recording && down && recDownKeys.ContainsKey(vk);
+                        if (recording && !recPaused && !recPausing && down && !autoRepeat) recDownKeys[vk] = null;
 
-                        if (recording && !recStopping && !recPaused && !recPausing && (down || up))
+                        if (recording && !recStopping && !recPaused && !recPausing && (down || up)
+                            && !(autoRepeat && HotkeyUtil.IsModifierVk(vk)))
                         {
                             MacroEvent e = new MacroEvent();
                             e.Type = down ? EventType.KeyDown : EventType.KeyUp;
                             e.Vk = vk;
                             e.Scan = (int)k.scanCode;
                             e.Flags = (k.flags & Native.LLKHF_EXTENDED) != 0 ? EventFlag.ExtendedKey : 0;
-                            if (down) recDownKeys[vk] = e;
+                            if (down) recDownKeys[vk] = e;      // 重複的按下也更新：留最新的掃描碼 / 旗標
                             AddEvent(e);
                         }
                     }
