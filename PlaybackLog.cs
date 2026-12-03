@@ -415,13 +415,6 @@ namespace MacroRecorder
             catch { return false; }
         }
 
-        public static string LayoutName(long hkl)
-        {
-            int langId = (int)(hkl & 0xFFFF);
-            try { return CultureInfo.GetCultureInfo(langId).Name; }
-            catch { return "0x" + hkl.ToString("X8"); }
-        }
-
         // 視窗裡真正有焦點的控制項（查問題用）
         public static IntPtr FocusWindow(IntPtr top)
         {

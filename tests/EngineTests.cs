@@ -142,7 +142,8 @@ namespace MacroRecorderTests
         public List<string> Warnings = new List<string>();
         public string ElevatedTargetAt(Native.POINT p, int mode) { return ElevatedTarget; }
         public void Warn(string text) { Warnings.Add(text); }
-        public void WarnImportant(string text) { Warnings.Add(text); }
+        public List<string> ImportantWarnings = new List<string>();   // 走 WarnImportant（安靜模式也要通知）的提醒
+        public void WarnImportant(string text) { Warnings.Add(text); ImportantWarnings.Add(text); }
         public List<string> LogLines = new List<string>();
         public void WriteLog(string text) { LogLines.Add(text); }
         public Func<KeyboardInfo> Kb = () => null;
@@ -298,7 +299,7 @@ namespace MacroRecorderTests
         static PlayResult Run(FakeHost h, List<MacroEvent> ev, int loops = 1, double speed = 1, int findWaitMs = 200,
                               Dictionary<int, WindowRef> wins = null, bool verbose = false, bool imeAuto = false,
                               int randomPct = 0, Random rng = null, int jitter = 0, bool human = false,
-                              List<KeyValuePair<string, long>> startCounters = null, bool bindFg = false, int fgAtStart = 77, int bindCountdownMs = 0, bool moveAway = false)
+                              List<KeyValuePair<string, long>> startCounters = null, bool bindFg = false, int fgAtStart = 77, int bindCountdownMs = 0, bool moveAway = false, ICollection<string> elevWarned = null)
         {
             FlowInfo flow;
             string err = MacroFlow.Analyze(ev, out flow);
@@ -318,6 +319,7 @@ namespace MacroRecorderTests
             job.ClickJitter = jitter;
             job.HumanMove = human;
             job.MoveAway = moveAway;
+            job.ElevatedWarned = elevWarned;
             job.StartCounters = startCounters;
             job.BindForeground = bindFg;
             job.ForegroundAtStart = new IntPtr(fgAtStart);
@@ -602,6 +604,10 @@ namespace MacroRecorderTests
                 Click(EventType.LeftDown, 2, 2), Key(EventType.KeyDown, 65), Type("x") });
             Check("系統管理員程式提醒一次、照常播放", h.Warnings.Count == 1 && h.Warnings[0].Contains("terminal")
                 && r.Error == "" && h.Typed() == "x", h.Warnings.Count + " " + r.Error);
+            Check("系統管理員程式的提醒走 WarnImportant（安靜模式也要通知）", h.ImportantWarnings.Count == 1, h.ImportantWarnings.Count.ToString());
+            h = new FakeHost(); h.ElevatedTarget = "terminal";
+            r = Run(h, new List<MacroEvent> { Click(EventType.LeftDown, 1, 1), Type("x") }, elevWarned: new List<string> { "TERMINAL" });
+            Check("播放前已經提醒過的系統管理員程式，播放中不再提醒第二次", h.Warnings.Count == 0 && r.Error == "", h.Warnings.Count + " " + r.Error);
             h = new FakeHost();
             r = Run(h, new List<MacroEvent> { Click(EventType.LeftDown, 1, 1), Type("y") });
             Check("一般程式不提醒", h.Warnings.Count == 0);
@@ -1446,6 +1452,20 @@ namespace MacroRecorderTests
             MacroEvent maOut = Img(EventType.ClickImage, icon, 200, 100, 120, 100);     // 範圍 (200,100)-(320,200)，游標在範圍外
             r = Run(h, new List<MacroEvent> { maOut }, moveAway: true);
             Check("找圖前移開滑鼠：游標已經在範圍外就不動", r.Error == "" && h.Log.Count == 2 && h.Log[0].EndsWith(":LD"), J(h.Log));
+            // 等圖時每 0.1 秒找一次：只在第一次移開，之後游標已經在角落就不再移
+            h = new FakeHost();
+            h.ScreenAt = n => n >= 3 ? withIcon : baseScr;
+            h.CurX = 255; h.CurY = 145;
+            MacroEvent maWait = Img(EventType.ClickImage, icon, 0, 0, 0, 0);
+            maWait.Param = 3000;
+            r = Run(h, new List<MacroEvent> { maWait }, moveAway: true);
+            int maMoves = h.Log.FindAll(delegate(string mvLine) { return mvLine == "M8,8:move"; }).Count;
+            Check("找圖前移開滑鼠：等圖輪詢時只移一次", r.Error == "" && h.Captures == 3 && maMoves == 1, maMoves + " 次 / 截圖 " + h.Captures + " / " + J(h.Log));
+            // 按著滑鼠鍵（拖曳中）找圖：不移開，不然拖曳會被拉走
+            h = new FakeHost();
+            h.Screen = withIcon;
+            r = Run(h, new List<MacroEvent> { Click(EventType.LeftDown, 255, 145), Img(EventType.If, icon, 0, 0, 0, 0), Type("T"), Ev(EventType.EndIf), Click(EventType.LeftUp, 255, 145) }, moveAway: true);
+            Check("找圖前移開滑鼠：按著滑鼠鍵時不移開", r.Error == "" && h.Typed() == "T" && !h.Log.Contains("M8,8:move"), J(h.Log));
 
             h = new FakeHost();
             h.Screen = baseScr;

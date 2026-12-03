@@ -82,6 +82,7 @@ namespace MacroRecorder
         public int RandomPct;          // 延遲隨機 ±幾 %（0 = 不隨機）
         public int ClickJitter;        // 點擊位置隨機偏移，最多幾個像素（0 = 不偏移）
         public bool HumanMove;         // 滑鼠擬人移動：按下前沿彎曲、有快有慢的路線滑過去
+        public ICollection<string> ElevatedWarned;   // 播放前已經提醒過（或問過）的系統管理員程式：播放中不再提醒第二次
         public bool MoveAway;          // 找圖前，游標在搜尋範圍裡就先移到螢幕角落（避免滑鼠經過變色的圖示對不上）
         public bool BindForeground;    // 播放時才綁定視窗：和 ForegroundAtStart 視窗類別相同的視窗，都改用那一個視窗
         public IntPtr ForegroundAtStart = IntPtr.Zero;   // 按下播放的當下，最前面的視窗（或程式猜的：本程式在最前面時，是最近操作過、類別相符的視窗）
@@ -256,6 +257,7 @@ namespace MacroRecorder
             winCache.Clear();
             boundWins.Clear();
             warnedTargets.Clear();
+            if (job.ElevatedWarned != null) foreach (string n in job.ElevatedWarned) warnedTargets.Add(n);
             verbose = job.VerboseLog;
             lines = job.Lines != null && job.Lines.Length == macro.Length ? job.Lines : null;
             curRound = 0;
@@ -927,7 +929,7 @@ namespace MacroRecorder
             string m = L.T("模擬的按鍵 / 滑鼠被 Windows 擋掉了（可能是目標程式以系統管理員身分執行，或正顯示 UAC / 安全畫面）。",
                 "Windows blocked the simulated key / mouse input (the target may be running as administrator, or a UAC / secure screen is showing).");
             Log(At() + "  " + m);
-            host.Warn(m);
+            host.WarnImportant(m);      // 輸入送不出去，巨集等於沒效果：安靜模式也要通知
         }
 
         // ---------------- 讀取資料 ----------------
@@ -1858,11 +1860,15 @@ namespace MacroRecorder
         // 播放時也要一樣）。游標已經在範圍外就不動；等一下讓圖示重畫成「滑鼠不在上面」的樣子
         void MoveCursorAway(MacroEvent e, int rx, int ry, int rw, int rh)
         {
-            if (!moveAway) return;
+            if (!moveAway || stopRequested) return;
+            // 按著滑鼠鍵（拖曳中）：移開會把拖曳拉走，不動
+            if (pressedRef != null && MouseHeld(pressedRef)) return;
             Native.POINT c = host.CursorPosition();
             if (c.X < rx || c.X >= rx + rw || c.Y < ry || c.Y >= ry + rh) return;
             int ax, ay;
             if (!host.AwayPoint(rx, ry, rw, rh, out ax, out ay)) return;
+            // 已經在那個角落了（搜尋範圍是整個螢幕時，角落也在範圍裡）：等圖時每 0.1 秒找一次，不要每次都再移一次、再等
+            if (Math.Abs(c.X - ax) <= 2 && Math.Abs(c.Y - ay) <= 2) return;
             host.SendMouse(ax, ay, Native.MOUSEEVENTF_MOVE | Native.MOUSEEVENTF_ABSOLUTE | Native.MOUSEEVENTF_VIRTUALDESK, 0);
             if (moveAwayNoted.Add(e))
                 Trace(L.Fmt("找圖前把滑鼠從 ({0}, {1}) 移到 ({2}, {3})", "Before finding the image, moved the mouse from ({0}, {1}) to ({2}, {3})", c.X, c.Y, ax, ay));

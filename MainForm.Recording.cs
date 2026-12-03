@@ -23,7 +23,13 @@ namespace MacroRecorder
 
         void OnHotkey(int which)
         {
-            if (modalDepth > 0) return;
+            if (modalDepth > 0)
+            {
+                // 對話框開著不處理熱鍵：掛鉤先設的「正在停止 / 暫停」旗標要還原，不然之後什麼都錄不到
+                recPausing = false;
+                if (recording) recStopping = false;
+                return;
+            }
             if (which == HkRecord)
             {
                 if (!playing) ToggleRecording();
@@ -171,6 +177,8 @@ namespace MacroRecorder
             recWinCache.Clear();
             recPendingPid.Clear();
             recDownKeys.Clear();
+            recDownMouse.Clear();
+            recPausing = false;
             hookReinstalls = 0;
             recElevWarned.Clear();
             elevCache.Clear();
@@ -210,29 +218,49 @@ namespace MacroRecorder
         // 不然巨集裡那個鍵會一直按著；繼續時把暫停的時間從延遲裡扣掉
         void ToggleRecordPause()
         {
-            if (!recording || recStopping) return;
+            bool byHotkey = recPausing;      // 用熱鍵暫停：掛鉤已經先設了旗標，從那一刻起不再錄
+            if (!recording || recStopping) { recPausing = false; return; }
             if (!recPaused)
             {
-                foreach (int vk in new List<int>(recDownKeys))
+                // 暫停熱鍵含 Ctrl / Shift / Alt 時，按熱鍵前錄到的那幾個修飾鍵按下不要留在巨集裡（也不用補放開）
+                if (byHotkey && (hkPause & Keys.Modifiers) != 0)
                 {
+                    int i = recSlot.Events.Count - 1;
+                    while (i >= recStartCount)
+                    {
+                        MacroEvent me = recSlot.Events[i];
+                        if (me.Type == EventType.MouseMove) { i--; continue; }
+                        if (me.Type != EventType.KeyDown || !HotkeyUtil.IsHotkeyModifier(hkPause, me.Vk)) break;
+                        recSlot.Events.RemoveAt(i);
+                        recDownKeys.Remove(me.Vk);
+                        i--;
+                    }
+                }
+                foreach (KeyValuePair<int, MacroEvent> kv in new List<KeyValuePair<int, MacroEvent>>(recDownKeys))
+                {
+                    int vk = kv.Key;
                     MacroEvent k = new MacroEvent();
                     k.Type = EventType.KeyUp;
                     k.Vk = vk;
-                    k.Scan = (int)Native.MapVirtualKey((uint)vk, 0);
-                    k.Flags = Native.IsExtendedKey((Keys)vk) ? EventFlag.ExtendedKey : 0;
+                    // 沿用按下時的掃描碼和「擴充鍵」旗標（例如小鍵盤 Enter）
+                    k.Scan = kv.Value != null ? kv.Value.Scan : (int)Native.MapVirtualKey((uint)vk, 0);
+                    k.Flags = kv.Value != null ? (kv.Value.Flags & EventFlag.ExtendedKey) : (Native.IsExtendedKey((Keys)vk) ? EventFlag.ExtendedKey : 0);
                     AddEvent(k);
                 }
                 recDownKeys.Clear();
+                // 滑鼠鍵：只放開「錄到按下」的那些（不用猜現在按著什麼：側鍵、左右鍵互換都不會錯）
                 Point cp = Cursor.Position;
                 Native.POINT pt = new Native.POINT();
                 pt.X = cp.X;
                 pt.Y = cp.Y;
-                if (!IsOverSelf(pt))
+                foreach (int mk in new List<int>(recDownMouse))
                 {
-                    if (Native.IsKeyDown(0x01)) AddMouseUp(EventType.LeftUp, pt);
-                    if (Native.IsKeyDown(0x02)) AddMouseUp(EventType.RightUp, pt);
-                    if (Native.IsKeyDown(0x04)) AddMouseUp(EventType.MiddleUp, pt);
+                    if (mk == 1) AddMouseUp(EventType.LeftUp, pt, 0);
+                    else if (mk == 2) AddMouseUp(EventType.RightUp, pt, 0);
+                    else if (mk == 4) AddMouseUp(EventType.MiddleUp, pt, 0);
+                    else AddMouseUp(EventType.XUp, pt, mk - 4);
                 }
+                recDownMouse.Clear();
                 recPaused = true;
             }
             else
@@ -241,6 +269,7 @@ namespace MacroRecorder
                 lastEventMs = recWatch.ElapsedMilliseconds;      // 暫停的時間不算進下一個動作的延遲
                 lastMoveMs = -100000;
             }
+            recPausing = false;
             string msg = recPaused
                 ? L.Fmt("{0} 錄製暫停中：現在做的事都不會錄下來。按 {1} 繼續錄製、按 {2} 停止。", "{0} recording paused: nothing you do is recorded. Press {1} to resume, {2} to stop.",
                     recSlot.Label(), HotkeyUtil.Text(hkPause), HotkeyUtil.Text(hkRecord))
@@ -252,16 +281,18 @@ namespace MacroRecorder
             UpdateUi();
         }
 
-        void AddMouseUp(EventType type, Native.POINT pt)
+        void AddMouseUp(EventType type, Native.POINT pt, int vk)
         {
             MacroEvent e = new MacroEvent();
             e.Type = type;
+            e.Vk = vk;
             e.X = pt.X;
             e.Y = pt.Y;
             if (recordRelative) AttachWindow(e, pt);
             AddEvent(e);
         }
 
+        bool recPausing;           // 已經按了暫停熱鍵、還沒處理完（掛鉤裡先設，BeginInvoke 的暫停還沒執行前，按的鍵就已經不錄）
         bool recStopping;          // 已經按了錄製 / 停止熱鍵、還沒處理完：不再收新動作（不然放開 Ctrl / Shift 的 KeyUp 會錄進去）
 
         void StopRecording()
@@ -269,6 +300,7 @@ namespace MacroRecorder
             if (!recording) return;
             recording = false;
             recPaused = false;
+            recPausing = false;
             recWatch.Stop();
             RemoveMouseHook();
             ResolvePendingWindows();
@@ -311,11 +343,14 @@ namespace MacroRecorder
         }
 
         // 點在本程式視窗上的滑鼠動作（例如按「停止」按鈕）不要錄進去
+        // 用程式（行程）判斷：本程式的下拉選單、系統匣右鍵選單、對話框都是獨立的視窗，只比主視窗會漏掉
+        readonly uint myPid = (uint)Process.GetCurrentProcess().Id;
+
         bool IsOverSelf(Native.POINT pt)
         {
             IntPtr h = Native.WindowFromPoint(pt);
             if (h == IntPtr.Zero) return false;
-            return Native.GetAncestor(h, Native.GA_ROOT) == myHandle;
+            return Native.GetPid(h) == myPid;
         }
 
         // 取得視窗編號：每個實際的視窗（視窗代碼）各有一個編號，
@@ -525,7 +560,11 @@ namespace MacroRecorder
                             {
                                 heldHotkeys.Add(vk);
                                 heldStamp = Environment.TickCount;
-                                if (recording && (which == HkRecord || which == HkStop)) recStopping = true;
+                                if (recording && modalDepth == 0)
+                                {
+                                    if (which == HkRecord || which == HkStop) recStopping = true;
+                                    else if (which == HkPause && !recPaused) recPausing = true;
+                                }
                                 int w = which;
                                 BeginInvoke(new MethodInvoker(delegate { OnHotkey(w); }));
                                 return new IntPtr(1);
@@ -533,17 +572,19 @@ namespace MacroRecorder
                         }
 
                         // 錄製開始前就按著的鍵，只會收到放開：不錄
-                        if (recording && up && !recDownKeys.Remove(vk))
+                        // （暫停熱鍵剛按下、暫停還沒執行的空檔：先不移除，暫停時才會補放開）
+                        if (recording && up && (recPausing ? !recDownKeys.ContainsKey(vk) : !recDownKeys.Remove(vk)))
                             return Native.CallNextHookEx(kbHook, nCode, wParam, lParam);
-                        if (recording && !recPaused && down) recDownKeys.Add(vk);
+                        if (recording && !recPaused && !recPausing && down) recDownKeys[vk] = null;
 
-                        if (recording && !recStopping && !recPaused && (down || up))
+                        if (recording && !recStopping && !recPaused && !recPausing && (down || up))
                         {
                             MacroEvent e = new MacroEvent();
                             e.Type = down ? EventType.KeyDown : EventType.KeyUp;
                             e.Vk = vk;
                             e.Scan = (int)k.scanCode;
                             e.Flags = (k.flags & Native.LLKHF_EXTENDED) != 0 ? EventFlag.ExtendedKey : 0;
+                            if (down) recDownKeys[vk] = e;
                             AddEvent(e);
                         }
                     }
@@ -558,7 +599,7 @@ namespace MacroRecorder
             lastMouseHookTick = Environment.TickCount;
             try
             {
-                if (nCode >= 0 && recording && !recStopping && !recPaused)
+                if (nCode >= 0 && recording && !recStopping && !recPaused && !recPausing)
                 {
                     Native.MSLLHOOKSTRUCT m = (Native.MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.MSLLHOOKSTRUCT));
                     if (m.dwExtraInfo != Native.MagicExtraInfo)
@@ -580,10 +621,20 @@ namespace MacroRecorder
                                 }
                             }
                         }
-                        else if (!IsOverSelf(m.pt))
+                        else
                         {
-                            e = new MacroEvent();
-                            switch (msg)
+                            // 滑鼠鍵：1 左、2 右、4 中、5 / 6 側鍵；不是按鍵 = 0
+                            int mk = 0;
+                            bool isUp = msg == Native.WM_LBUTTONUP || msg == Native.WM_RBUTTONUP || msg == Native.WM_MBUTTONUP || msg == Native.WM_XBUTTONUP;
+                            if (msg == Native.WM_LBUTTONDOWN || msg == Native.WM_LBUTTONUP) mk = 1;
+                            else if (msg == Native.WM_RBUTTONDOWN || msg == Native.WM_RBUTTONUP) mk = 2;
+                            else if (msg == Native.WM_MBUTTONDOWN || msg == Native.WM_MBUTTONUP) mk = 4;
+                            else if (msg == Native.WM_XBUTTONDOWN || msg == Native.WM_XBUTTONUP) mk = 4 + (hi == 2 ? 2 : 1);
+                            // 放開：只錄「有錄到按下」的那一次（錄製前、在本程式視窗上按下的不錄）；
+                            // 有錄到按下的，在本程式視窗上放開也要錄，不然那個鍵在巨集裡會一直按著
+                            bool record = (isUp && mk != 0) ? recDownMouse.Remove(mk) : !IsOverSelf(m.pt);
+                            if (record) e = new MacroEvent();
+                            if (record) switch (msg)
                             {
                                 case Native.WM_LBUTTONDOWN: e.Type = EventType.LeftDown; break;
                                 case Native.WM_LBUTTONUP: e.Type = EventType.LeftUp; break;
@@ -597,6 +648,7 @@ namespace MacroRecorder
                                 case Native.WM_MOUSEHWHEEL: e.Type = EventType.HWheel; e.Data = (short)hi; break;
                                 default: e = null; break;
                             }
+                            if (e != null && mk != 0 && !isUp) recDownMouse.Add(mk);
                         }
 
                         if (e != null)

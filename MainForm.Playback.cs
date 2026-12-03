@@ -146,7 +146,9 @@ namespace MacroRecorder
             }
             job.RangeNote = string.Join(L.T("；", "; "), notes.ToArray());
 
-            if (!ConfirmElevatedTargets(plan.Events, plan.Windows.Values)) return;
+            List<string> elevatedKnown = new List<string>();
+            if (!ConfirmElevatedTargets(plan.Events, plan.Windows.Values, elevatedKnown)) return;
+            job.ElevatedWarned = elevatedKnown;
 
             WindowsPlaybackHost host = new WindowsPlaybackHost(
                 delegate(string text) { Ui(delegate { SetStatus(text); }); },
@@ -292,7 +294,8 @@ namespace MacroRecorder
         readonly HashSet<string> elevatedOk = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // 巨集要操作的視窗疑似以系統管理員身分執行：播放前先問
-        bool ConfirmElevatedTargets(IList<MacroEvent> events, IEnumerable<WindowRef> windows)
+        // known：傳回所有找到的系統管理員程式（問過、提醒過的都算），播放中就不再提醒第二次
+        bool ConfirmElevatedTargets(IList<MacroEvent> events, IEnumerable<WindowRef> windows, ICollection<string> known)
         {
             if (Native.SelfElevated) return true;
             HashSet<int> used = new HashSet<int>();
@@ -307,6 +310,7 @@ namespace MacroRecorder
                 if (h == IntPtr.Zero) continue;
                 if (Native.ProcessElevation(Native.GetPid(h)) != 1) continue;
                 string n = w.Process != "" ? w.Process : Native.GetProcessName(h, null);
+                if (!known.Contains(n)) known.Add(n);
                 if (elevatedOk.Contains(n) || names.Contains(n)) continue;
                 names.Add(n);
             }

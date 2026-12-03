@@ -43,6 +43,15 @@ namespace MacroRecorder
                 && ((hk & Keys.Alt) != 0) == alt;
         }
 
+        // vk 是不是熱鍵 hk 裡用到的修飾鍵（Ctrl / Shift / Alt，不分左右）
+        public static bool IsHotkeyModifier(Keys hk, int vk)
+        {
+            if (vk == 0x11 || vk == 0xA2 || vk == 0xA3) return (hk & Keys.Control) != 0;
+            if (vk == 0x10 || vk == 0xA0 || vk == 0xA1) return (hk & Keys.Shift) != 0;
+            if (vk == 0x12 || vk == 0xA4 || vk == 0xA5) return (hk & Keys.Alt) != 0;
+            return false;
+        }
+
         public static bool IsModifierVk(int vk)
         {
             return (vk >= 0x10 && vk <= 0x12)        // Shift / Ctrl / Alt

@@ -228,7 +228,8 @@ namespace MacroRecorder
         // 播放中的提示（暫停、中斷點、提醒）：主視窗開著（沒有縮小）時，狀態列就看得到，不另外跳出
         void ShowPlayTip(int ms, string title, string text, ToolTipIcon icon, MethodInvoker onClick, bool force = false)
         {
-            if (Visible && WindowState != FormWindowState.Minimized && Opacity > 0) return;
+            // 狀態列看得到才不另外跳。force（一定要讓使用者知道的提醒）：視窗開著但被別的視窗蓋住時，狀態列也看不到，還是要跳
+            if (Visible && WindowState != FormWindowState.Minimized && Opacity > 0 && (!force || Form.ActiveForm == this)) return;
             ShowTip(ms, title, text, icon, onClick, force);
         }
 

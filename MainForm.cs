@@ -55,7 +55,8 @@ namespace MacroRecorder
         bool recCleared;
         HashSet<int> heldHotkeys = new HashSet<int>();
         int heldStamp;             // heldHotkeys 最後一次有動靜的時間；放開時的 KeyUp 漏收（UAC、鎖定畫面…）時，過幾秒自動清掉，不會一直吃掉那個鍵
-        HashSet<int> recDownKeys = new HashSet<int>();      // 錄製中按下、還沒放開的鍵
+        Dictionary<int, MacroEvent> recDownKeys = new Dictionary<int, MacroEvent>();   // 錄製中按下、還沒放開的鍵（值：錄下來的按下動作；沒錄到是 null）
+        HashSet<int> recDownMouse = new HashSet<int>();     // 錄製中按下、還沒放開的滑鼠鍵（有錄到按下的才算）：1 左、2 右、4 中、5 / 6 側鍵
         Dictionary<int, uint> recPendingPid = new Dictionary<int, uint>();   // 視窗編號 → 還沒查程式名稱的 pid
         int hookReinstalls;              // 錄製中滑鼠掛鉤失效、重新安裝的次數
         int lastMouseHookTick;           // 最後一次收到滑鼠掛鉤通知的時間（Environment.TickCount）
@@ -653,7 +654,7 @@ namespace MacroRecorder
             if (recording)
             {
                 ResolvePendingWindows();
-                CheckRecordingTarget();
+                if (!recPaused) CheckRecordingTarget();      // 暫停時多半就是去操作別的程式：不提醒
                 CheckMouseHook();
             }
             // 每 60 秒重新安裝一次鍵盤掛鉤：萬一被 Windows 悄悄移除，熱鍵也會自己恢復
@@ -674,6 +675,7 @@ namespace MacroRecorder
                 if (recSlot.Events.Count > 0)
                     list.EnsureVisible(recSlot.Events.Count - 1);
             }
+            if (recPaused) return;       // 暫停中：狀態列留著「錄製暫停中」的說明
             SetStatus(L.Fmt("{0} 錄製中… 已記錄 {1} 個動作（按 {2} 停止）", "{0} recording… {1} actions so far ({2} to stop)",
                 recSlot.Label(), recSlot.Events.Count, HotkeyUtil.Text(hkRecord)));
         }
