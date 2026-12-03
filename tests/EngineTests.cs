@@ -1441,8 +1441,8 @@ namespace MacroRecorderTests
             h = new FakeHost();
             h.Screen = withIcon;
             h.CurX = 10; h.CurY = 10;
-            MacroEvent cr = Img(EventType.ClickImage, icon, 200, 100, 120, 100);     // 範圍 (200,100)-(320,200)，游標在範圍外
-            r = Run(h, new List<MacroEvent> { cr }, moveAway: true);
+            MacroEvent maOut = Img(EventType.ClickImage, icon, 200, 100, 120, 100);     // 範圍 (200,100)-(320,200)，游標在範圍外
+            r = Run(h, new List<MacroEvent> { maOut }, moveAway: true);
             Check("找圖前移開滑鼠：游標已經在範圍外就不動", r.Error == "" && h.Log.Count == 2 && h.Log[0].EndsWith(":LD"), J(h.Log));
 
             h = new FakeHost();
