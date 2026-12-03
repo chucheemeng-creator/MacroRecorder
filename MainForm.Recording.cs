@@ -393,7 +393,7 @@ namespace MacroRecorder
             WarnUser(L.Fmt(
                 "「{0}」可能是以系統管理員身分執行的：Windows 不讓按鍵精靈錄到在它上面的按鍵和滑鼠。請在按鍵精靈上按右鍵，選「以系統管理員身分執行」再錄製。",
                 "\"{0}\" may be running as administrator: Windows does not let Macro Recorder record keys and clicks in it. Right-click Macro Recorder, choose \"Run as administrator\", and record again.",
-                n));
+                n), true);     // 安靜模式也跳：錄不到東西，使用者一定要知道
         }
 
         void CheckMouseHook()
