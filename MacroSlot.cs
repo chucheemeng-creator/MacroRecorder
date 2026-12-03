@@ -106,6 +106,7 @@ namespace MacroRecorder
         public int ClickJitter = 0;     // 點擊位置隨機偏移，最多幾個像素（0 = 不偏移）
         public bool HumanMove = false;  // 滑鼠擬人移動
         public bool KeepCounters = false;   // 計數跨次累積（存在巨集檔旁邊的 .counters）
+        public bool MoveAway = false;   // 找圖前，游標在搜尋範圍裡就先移開（滑鼠經過會變色的圖示用）
         public bool BindForeground = false; // 播放時才綁定視窗：用開始播放當下的前景視窗，不用錄製時的那一個
 
         // 計數跨次累積：巨集還沒存檔時先放在記憶體
@@ -223,6 +224,7 @@ namespace MacroRecorder
             HumanMove = false;
             KeepCounters = false;
             BindForeground = false;
+            MoveAway = false;
             MemCounters = null;
         }
 
@@ -255,7 +257,7 @@ namespace MacroRecorder
 
             StringBuilder sb = new StringBuilder();
             sb.AppendLine("# MacroRecorder v3");
-            sb.AppendLine(L.T("# 設定：S\tLoops\tSpeed\tGap\tFindWait\tImeAuto\tRandomPct\tClickJitter\tHumanMove\tKeepCounters\tBindForeground", "# Settings: S\tLoops\tSpeed\tGap\tFindWait\tImeAuto\tRandomPct\tClickJitter\tHumanMove\tKeepCounters\tBindForeground"));
+            sb.AppendLine(L.T("# 設定：S\tLoops\tSpeed\tGap\tFindWait\tImeAuto\tRandomPct\tClickJitter\tHumanMove\tKeepCounters\tBindForeground\tMoveAway", "# Settings: S\tLoops\tSpeed\tGap\tFindWait\tImeAuto\tRandomPct\tClickJitter\tHumanMove\tKeepCounters\tBindForeground\tMoveAway"));
             sb.AppendLine(string.Join("\t", new string[] {
                 "S",
                 Loops.ToString(CultureInfo.InvariantCulture),
@@ -267,7 +269,8 @@ namespace MacroRecorder
                 ClickJitter.ToString(CultureInfo.InvariantCulture),
                 HumanMove ? "1" : "0",
                 KeepCounters ? "1" : "0",
-                BindForeground ? "1" : "0"
+                BindForeground ? "1" : "0",
+                MoveAway ? "1" : "0"
             }));
             sb.AppendLine(L.T("# 視窗：W\tId\tProcess\tClass\tTitle\tHwnd\tLeft\tTop\tWidth\tHeight", "# Windows: W\tId\tProcess\tClass\tTitle\tHwnd\tLeft\tTop\tWidth\tHeight"));
             foreach (WindowRef w in Windows)
@@ -312,6 +315,7 @@ namespace MacroRecorder
             bool humanMove = false;   // 舊檔案沒有這一欄：關閉
             bool keepCounters = false;   // 舊檔案沒有這一欄：每次從 0 開始
             bool bindForeground = false; // 舊檔案沒有這一欄：關閉
+            bool moveAway = false;       // 舊檔案沒有這一欄：關閉
             decimal speed = 1M;
             int lineNo = 0;
             try
@@ -342,6 +346,7 @@ namespace MacroRecorder
                         if (p.Length >= 9) humanMove = p[8].Trim() == "1";
                         if (p.Length >= 10) keepCounters = p[9].Trim() == "1";
                         if (p.Length >= 11) bindForeground = p[10].Trim() == "1";
+                        if (p.Length >= 12) moveAway = p[11].Trim() == "1";
                     }
                     else
                     {
@@ -366,6 +371,7 @@ namespace MacroRecorder
             HumanMove = humanMove;
             KeepCounters = keepCounters;
             BindForeground = bindForeground;
+            MoveAway = moveAway;
             MemCounters = null;
             File = path;
             MissingFile = "";

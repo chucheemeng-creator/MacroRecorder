@@ -78,7 +78,7 @@ namespace MacroRecorder
         ToolTip tips;
         int[] depthCache;      // 清單縮排（如果 / 迴圈 裡面的動作往右縮）
         NumericUpDown numLoops, numSpeed, numGap, numFindWait, numRandom, numJitter;
-        CheckBox chkMoves, chkRelative, chkMinimize, chkTopMost, chkImeAuto, chkHumanMove, chkKeepCounters, chkBindForeground;
+        CheckBox chkMoves, chkRelative, chkMinimize, chkTopMost, chkImeAuto, chkHumanMove, chkKeepCounters, chkBindForeground, chkMoveAway;
         Button btnResetCounters;
         int langChoice;            // 介面語言：0 自動、1 中文、2 English
         SplitContainer split;
@@ -209,6 +209,7 @@ namespace MacroRecorder
             chkHumanMove = NewCheck(L.T("滑鼠擬人移動", "Human-like mouse moves"), false);
             chkKeepCounters = NewCheck(L.T("計數跨次累積", "Keep counters between runs"), false);
             chkBindForeground = NewCheck(L.T("播放時綁定前景視窗", "Bind to the foreground window at play"), false);
+            chkMoveAway = NewCheck(L.T("找圖前先移開滑鼠", "Move the mouse away before finding images"), false);
             btnResetCounters = NewButton(L.T("計數歸零…", "Reset counters…"), delegate { ResetCounters(); });
             chkImeAuto = NewCheck(L.T("播放時輸入法切成英數", "Switch IME to alphanumeric while playing"), true);
             settingsPanel = new FlowLayoutPanel();
@@ -229,14 +230,16 @@ namespace MacroRecorder
                 L.T("每個延遲隨機加減幾 %，比較像真人", "Randomly vary each delay by up to this percentage")));
             settingsPanel.Controls.Add(Setting(L.T("點擊偏移 ±", "Offset ±"), numJitter, L.T("像素", "px"),
                 L.T("每次點擊位置隨機偏移最多幾個像素", "Randomly move each click by up to this many pixels")));
-            settingsPanel.Controls.AddRange(new Control[] { chkHumanMove, chkImeAuto, chkBindForeground, chkKeepCounters, btnResetCounters });
+            settingsPanel.Controls.AddRange(new Control[] { chkHumanMove, chkImeAuto, chkBindForeground, chkMoveAway, chkKeepCounters, btnResetCounters });
             tips.SetToolTip(chkHumanMove, L.T("按下前沿彎曲、有快有慢的路線滑過去", "Glide along a curved path with varying speed before pressing"));
             tips.SetToolTip(chkBindForeground, L.T("開始播放時，把「目前在最前面的視窗」當成巨集的目標視窗（視窗類別相同，或標題相符就行，程式檔名不同也可以，例如 Sandboxie 裡的），不再固定用錄製時的那一個。兩個視窗可以共用同一個巨集：先點選要用的視窗，再按熱鍵播放（按本程式的播放按鈕時，用最近操作過、類別相符的那個視窗）。找不到符合的視窗時不會播放。",
                 "When playing starts, the window that is in front becomes the macro's target (it only has to have the same window class or a matching title; the program name may differ, e.g. inside Sandboxie), instead of the one that was recorded. Two windows can share one macro: click the one you want, then press the play hotkey (with the play button in this program, the most recently used matching window is taken). Nothing is played if no window matches."));
+            tips.SetToolTip(chkMoveAway, L.T("找圖（找圖點擊、如果找到圖片、等待圖片）之前，滑鼠如果停在搜尋範圍裡，先移到螢幕角落再找。有些圖示滑鼠經過會變色：截圖和測試時滑鼠本來就不在圖示上，播放時也一樣，顏色才對得上。滑鼠已經在範圍外就不動。",
+                "Before an image search (click image, if image found, wait for image), if the mouse is inside the search area it is first moved to a screen corner. Some icons change colour when hovered: capturing and testing already happen without the mouse on the icon, and this makes playback the same, so the colours match. Nothing moves if the mouse is already outside the area."));
             tips.SetToolTip(chkKeepCounters, L.T("計數存在巨集檔旁邊的 .counters，下次播放接著算", "Counters are saved next to the macro file and continue next time"));
             foreach (NumericUpDown n in new NumericUpDown[] { numLoops, numSpeed, numGap, numFindWait, numRandom, numJitter })
                 n.ValueChanged += Settings_Changed;
-            foreach (CheckBox c in new CheckBox[] { chkHumanMove, chkKeepCounters, chkImeAuto, chkBindForeground })
+            foreach (CheckBox c in new CheckBox[] { chkHumanMove, chkKeepCounters, chkImeAuto, chkBindForeground, chkMoveAway })
                 c.CheckedChanged += Settings_Changed;
             Label settingsTitle = NewLabel(L.T("此巨集的設定（存在巨集檔裡）", "This macro's settings (saved in the macro file)"));
             settingsTitle.Dock = DockStyle.Bottom;
@@ -604,6 +607,7 @@ namespace MacroRecorder
                 chkHumanMove.Checked = cur.HumanMove;
                 chkKeepCounters.Checked = cur.KeepCounters;
                 chkBindForeground.Checked = cur.BindForeground;
+                chkMoveAway.Checked = cur.MoveAway;
             }
             finally
             {
@@ -624,6 +628,7 @@ namespace MacroRecorder
             cur.HumanMove = chkHumanMove.Checked;
             cur.KeepCounters = chkKeepCounters.Checked;
             cur.BindForeground = chkBindForeground.Checked;
+            cur.MoveAway = chkMoveAway.Checked;
             if (!cur.IsEmpty && !cur.Dirty)
             {
                 cur.Dirty = true;

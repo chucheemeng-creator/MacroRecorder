@@ -95,6 +95,7 @@ namespace MacroRecorder
             job.RandomPct = slot.RandomPct;
             job.ClickJitter = slot.ClickJitter;
             job.HumanMove = slot.HumanMove;
+            job.MoveAway = slot.MoveAway;
             // 播放時才綁定視窗：在最小化本程式之前記下前景視窗（用熱鍵播放時，前景就是使用者選好的目標視窗）
             job.BindForeground = slot.BindForeground;
             if (slot.BindForeground)

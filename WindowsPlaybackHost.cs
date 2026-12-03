@@ -103,6 +103,25 @@ namespace MacroRecorder
 
         public bool ClientSize(IntPtr window, out int w, out int h) { return ScreenGrab.ClientSize(window, out w, out h); }
 
+        // 範圍所在螢幕的工作區（不含工作列）裡，離範圍中心最遠、而且不在範圍裡的角落（往內縮 8 像素）
+        public bool AwayPoint(int x, int y, int w, int h, out int px, out int py)
+        {
+            px = py = 0;
+            System.Drawing.Rectangle wa = Screen.FromPoint(new System.Drawing.Point(x + w / 2, y + h / 2)).WorkingArea;
+            System.Drawing.Point[] corners = {
+                new System.Drawing.Point(wa.Left + 8, wa.Top + 8), new System.Drawing.Point(wa.Right - 8, wa.Top + 8),
+                new System.Drawing.Point(wa.Left + 8, wa.Bottom - 8), new System.Drawing.Point(wa.Right - 8, wa.Bottom - 8) };
+            long best = -1;
+            foreach (System.Drawing.Point c in corners)
+            {
+                if (c.X >= x && c.X < x + w && c.Y >= y && c.Y < y + h) continue;     // 角落也在範圍裡：移過去沒有用
+                long dx = c.X - (x + w / 2), dy = c.Y - (y + h / 2);
+                long d = dx * dx + dy * dy;
+                if (d > best) { best = d; px = c.X; py = c.Y; }
+            }
+            return best >= 0;
+        }
+
         public Native.POINT CursorPosition()
         {
             System.Drawing.Point c = System.Windows.Forms.Cursor.Position;

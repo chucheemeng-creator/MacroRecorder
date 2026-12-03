@@ -54,6 +54,7 @@ namespace MacroRecorder
         long EnglishLayout();                           // 已安裝的英文（非中日韓）鍵盤；沒有傳回 0
         bool SetLayout(IntPtr window, long layout);     // 要求視窗切換輸入語言
         Native.POINT CursorPosition();                  // 目前游標位置（螢幕座標）
+        bool AwayPoint(int x, int y, int w, int h, out int px, out int py);   // 找圖前把游標移開用：離這塊範圍最遠的螢幕角落；沒有合適的點傳回 false
 
         int[] CaptureScreen(int x, int y, int w, int h);           // 截取一塊畫面（0xRRGGBB）；失敗傳回 null
         bool VirtualScreen(out int x, out int y, out int w, out int h);   // 所有螢幕合起來的範圍
@@ -81,6 +82,7 @@ namespace MacroRecorder
         public int RandomPct;          // 延遲隨機 ±幾 %（0 = 不隨機）
         public int ClickJitter;        // 點擊位置隨機偏移，最多幾個像素（0 = 不偏移）
         public bool HumanMove;         // 滑鼠擬人移動：按下前沿彎曲、有快有慢的路線滑過去
+        public bool MoveAway;          // 找圖前，游標在搜尋範圍裡就先移到螢幕角落（避免滑鼠經過變色的圖示對不上）
         public bool BindForeground;    // 播放時才綁定視窗：和 ForegroundAtStart 視窗類別相同的視窗，都改用那一個視窗
         public IntPtr ForegroundAtStart = IntPtr.Zero;   // 按下播放的當下，最前面的視窗（或程式猜的：本程式在最前面時，是最近操作過、類別相符的視窗）
         public int BindCountdownMs;    // 綁定前先倒數幾毫秒，讓使用者點選要操作的視窗（0 = 不倒數）；倒數結束時最前面的視窗優先，不符再用 ForegroundAtStart
@@ -141,6 +143,8 @@ namespace MacroRecorder
         int clickJitter;
         int jitterX, jitterY;              // 這次按下滑鼠用的偏移（放開前都用同一個）
         bool humanMove;
+        bool moveAway;
+        readonly HashSet<MacroEvent> moveAwayNoted = new HashSet<MacroEvent>();
         double playSpeed = 1;
 
         // ---- 螢幕鎖定 ----
@@ -263,6 +267,8 @@ namespace MacroRecorder
             clickJitter = Math.Max(0, Math.Min(MaxClickJitter, job.ClickJitter));
             jitterX = jitterY = 0;
             humanMove = job.HumanMove;
+            moveAway = job.MoveAway;
+            moveAwayNoted.Clear();
             tplCache.Clear();
             scaleWarned.Clear();
             scaledCache.Clear();
@@ -1277,6 +1283,7 @@ namespace MacroRecorder
                 + (job.RandomPct > 0 ? L.Fmt("　延遲隨機 ±{0}%", "   random delay ±{0}%", job.RandomPct) : "")
                 + (job.ClickJitter > 0 ? L.Fmt("　點擊偏移 ±{0} 像素", "   click offset ±{0} px", job.ClickJitter) : "")
                 + (job.HumanMove ? L.T("　滑鼠擬人移動", "   human-like mouse moves") : "")
+                + (job.MoveAway ? L.T("　找圖前移開滑鼠", "   move the mouse away before finding images") : "")
                 + (job.BindForeground ? L.T("　播放時綁定前景視窗", "   bind to the foreground window") : "")));
             if (job.Source != "") Log(L.T("檔案：", "File: ") + job.Source);
             if (job.RangeNote != "") Log(L.T("播放範圍：", "Range: ") + job.RangeNote);
@@ -1818,6 +1825,8 @@ namespace MacroRecorder
                 return false;
             }
 
+            MoveCursorAway(e, rx, ry, rw, rh);
+            if (stopRequested) return false;
             int[] px = host.CaptureScreen(rx, ry, rw, rh);
             if (px == null)
             {
@@ -1843,6 +1852,21 @@ namespace MacroRecorder
             else
                 lastImageNote = L.Fmt("沒找到（範圍 {0}×{1}，比對 {2} 毫秒）", "not found (area {0}×{1}, search took {2} ms)", rw, rh, fsw.ElapsedMilliseconds);
             return found;
+        }
+
+        // 找圖前：游標停在搜尋範圍裡的話，先移到離範圍最遠的螢幕角落（有些圖示滑鼠經過會變色，截圖時滑鼠不在上面，
+        // 播放時也要一樣）。游標已經在範圍外就不動；等一下讓圖示重畫成「滑鼠不在上面」的樣子
+        void MoveCursorAway(MacroEvent e, int rx, int ry, int rw, int rh)
+        {
+            if (!moveAway) return;
+            Native.POINT c = host.CursorPosition();
+            if (c.X < rx || c.X >= rx + rw || c.Y < ry || c.Y >= ry + rh) return;
+            int ax, ay;
+            if (!host.AwayPoint(rx, ry, rw, rh, out ax, out ay)) return;
+            host.SendMouse(ax, ay, Native.MOUSEEVENTF_MOVE | Native.MOUSEEVENTF_ABSOLUTE | Native.MOUSEEVENTF_VIRTUALDESK, 0);
+            if (moveAwayNoted.Add(e))
+                Trace(L.Fmt("找圖前把滑鼠從 ({0}, {1}) 移到 ({2}, {3})", "Before finding the image, moved the mouse from ({0}, {1}) to ({2}, {3})", c.X, c.Y, ax, ay));
+            Thread.Sleep(150);
         }
 
         // 找不到時：最後一次截到的畫面裡，最接近的位置與相似度（方便調整相似度、容差）

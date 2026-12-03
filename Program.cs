@@ -1,4 +1,4 @@
-﻿// 按鍵精靈 MacroRecorder v4.84
+﻿// 按鍵精靈 MacroRecorder v4.85
 // C# WinForms 程式：錄製鍵盤與滑鼠動作，然後重複播放。
 //
 // 熱鍵（全域，任何視窗下都有效；前三組可在「熱鍵設定」裡改）：
@@ -179,6 +179,7 @@
 // v4.82：錄製中也能用「暫停 / 繼續」鍵（預設 Pause，按鈕、選單、系統匣也行）：暫停時不錄任何動作，輸入密碼等不想錄下來的事用；暫停前按著的鍵和滑鼠鍵會先放開，繼續時暫停的時間不算進延遲；系統匣圖示變橘色
 // v4.83：移除除錯用的「測試輸入法切換」（MainForm.ImeTest.cs）；輸入法的讀取與切換（播放時自動切英數）不受影響
 // v4.84：目標程式是系統管理員身分的提醒，安靜模式也照樣跳右下角通知（播放前、播放中、錄製時都是；原本在安靜模式下被擋掉，巨集卻整個沒效果）
+// v4.85：新選項「找圖前先移開滑鼠」（每個巨集各自設定，存在 .mcr 的 S 行第 12 欄，舊檔案預設關閉）：找圖（找圖點擊、如果找到圖片、等待圖片）前，游標停在搜尋範圍裡就先移到離範圍最遠的螢幕角落，等 0.15 秒再截圖，滑鼠經過會變色的圖示才不會和截圖時對不上；游標已在範圍外就不動
 //
 // 只用到 C# 5 語法，Windows 內建的 .NET Framework 編譯器就能直接編譯（見 build.bat），
 // 也可以用附帶的 MacroRecorder.csproj（.NET 11）建置。
@@ -199,7 +200,7 @@ namespace MacroRecorder
     internal static class Program
     {
         // 版本號：視窗標題和 backup.bat 都從這一行讀取，改版時只要改這裡
-        public const string Version = "4.84";      // MacroRecorder.csproj 的 <Version> 也要一起改
+        public const string Version = "4.85";      // MacroRecorder.csproj 的 <Version> 也要一起改
 
         // 同一個 Windows 使用者只能執行一份（不管 exe 放在哪個資料夾），
         // 否則兩份程式會同時攔截熱鍵，同一個巨集被播放兩次

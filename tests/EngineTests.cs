@@ -82,6 +82,20 @@ namespace MacroRecorderTests
 
         public int CurX, CurY;                     // 假的游標位置：跟著 SendMouse 移動
         public Native.POINT CursorPosition() { Native.POINT p = new Native.POINT(); p.X = CurX; p.Y = CurY; return p; }
+        public bool AwayPoint(int x, int y, int w, int h, out int px, out int py)
+        {
+            px = py = 0;
+            int[] xs = { 8, ScreenW - 8, 8, ScreenW - 8 }, ys = { 8, 8, ScreenH - 8, ScreenH - 8 };
+            long best = -1;
+            for (int i = 0; i < 4; i++)
+            {
+                if (xs[i] >= x && xs[i] < x + w && ys[i] >= y && ys[i] < y + h) continue;
+                long dx = xs[i] - (x + w / 2), dy = ys[i] - (y + h / 2);
+                long d = dx * dx + dy * dy;
+                if (d > best) { best = d; px = xs[i]; py = ys[i]; }
+            }
+            return best >= 0;
+        }
         public void SendMouse(int x, int y, uint flags, int data)
         {
             CurX = x; CurY = y;
@@ -283,7 +297,7 @@ namespace MacroRecorderTests
         static PlayResult Run(FakeHost h, List<MacroEvent> ev, int loops = 1, double speed = 1, int findWaitMs = 200,
                               Dictionary<int, WindowRef> wins = null, bool verbose = false, bool imeAuto = false,
                               int randomPct = 0, Random rng = null, int jitter = 0, bool human = false,
-                              List<KeyValuePair<string, long>> startCounters = null, bool bindFg = false, int fgAtStart = 77, int bindCountdownMs = 0)
+                              List<KeyValuePair<string, long>> startCounters = null, bool bindFg = false, int fgAtStart = 77, int bindCountdownMs = 0, bool moveAway = false)
         {
             FlowInfo flow;
             string err = MacroFlow.Analyze(ev, out flow);
@@ -302,6 +316,7 @@ namespace MacroRecorderTests
             job.Rng = rng;
             job.ClickJitter = jitter;
             job.HumanMove = human;
+            job.MoveAway = moveAway;
             job.StartCounters = startCounters;
             job.BindForeground = bindFg;
             job.ForegroundAtStart = new IntPtr(fgAtStart);
@@ -1227,6 +1242,14 @@ namespace MacroRecorderTests
             File.WriteAllText(hmcr, "S\t1\t1\t0\t5\t1\t0\t4\t1\t0\n0\tKeyDown\t0\t0\t65\t0\t0\t0\t-1\t0\t0\t\t0\n");
             hs3.Load(hmcr);
             Check("綁定前景視窗存檔讀檔；舊檔案預設關閉", bkept && !hs3.BindForeground);
+            hs3.MoveAway = true;
+            hs3.Save(hmcr);
+            MacroSlot hs4 = new MacroSlot();
+            hs4.Load(hmcr);
+            bool mkept = hs4.MoveAway && hs4.BindForeground;
+            File.WriteAllText(hmcr, "S\t1\t1\t0\t5\t1\t0\t4\t1\t0\t1\n0\tKeyDown\t0\t0\t65\t0\t0\t0\t-1\t0\t0\t\t0\n");
+            hs4.Load(hmcr);
+            Check("找圖前移開滑鼠存檔讀檔；舊檔案預設關閉", mkept && !hs4.MoveAway && hs4.BindForeground);
             File.Delete(hmcr);
 
             // ---------- 找圖 ----------
@@ -1388,6 +1411,7 @@ namespace MacroRecorderTests
             ImageSpec cisp = ImageSpec.Parse(ci.Text); cisp.ClickDX = 3; cisp.ClickDY = -2; ci.Text = cisp.ToText();
             r = Run(h, new List<MacroEvent> { ci });
             int cx = 250 + 16 / 2 + 3, cy = 140 + 12 / 2 - 2;
+            int cx0 = 250 + 16 / 2, cy0 = 140 + 12 / 2;
             Check("找圖點擊：點圖片中心＋偏移", r.Error == "" && J(h.Log) == "M" + cx + "," + cy + ":LD M" + cx + "," + cy + ":LU", J(h.Log));
 
             h = new FakeHost();
@@ -1400,6 +1424,26 @@ namespace MacroRecorderTests
             ci = Img(EventType.ClickImage, icon, 0, 0, 0, 0); ci.Data = 3;
             r = Run(h, new List<MacroEvent> { ci });
             Check("找圖點擊：只移過去", J(h.Log) == "M258,146:move", J(h.Log));
+
+            // 找圖前移開滑鼠：游標在搜尋範圍裡才移；移到離範圍最遠的角落，再點圖片
+            h = new FakeHost();
+            h.Screen = withIcon;
+            h.CurX = 255; h.CurY = 145;
+            ci = Img(EventType.ClickImage, icon, 0, 0, 0, 0);
+            r = Run(h, new List<MacroEvent> { ci }, moveAway: true);
+            Check("找圖前移開滑鼠：游標在範圍裡，先移到角落再點圖片", r.Error == "" && h.Log.Count == 3 && h.Log[0] == "M8,8:move"
+                && h.Log[1] == "M" + cx0 + "," + cy0 + ":LD", J(h.Log));
+            h = new FakeHost();
+            h.Screen = withIcon;
+            h.CurX = 255; h.CurY = 145;
+            r = Run(h, new List<MacroEvent> { ci });
+            Check("找圖前移開滑鼠：沒勾選就不動", r.Error == "" && h.Log.Count == 2 && h.Log[0].EndsWith(":LD"), J(h.Log));
+            h = new FakeHost();
+            h.Screen = withIcon;
+            h.CurX = 10; h.CurY = 10;
+            MacroEvent cr = Img(EventType.ClickImage, icon, 200, 100, 120, 100);     // 範圍 (200,100)-(320,200)，游標在範圍外
+            r = Run(h, new List<MacroEvent> { cr }, moveAway: true);
+            Check("找圖前移開滑鼠：游標已經在範圍外就不動", r.Error == "" && h.Log.Count == 2 && h.Log[0].EndsWith(":LD"), J(h.Log));
 
             h = new FakeHost();
             h.Screen = baseScr;
