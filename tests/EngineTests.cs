@@ -87,14 +87,15 @@ namespace MacroRecorderTests
             px = py = 0;
             int[] xs = { 8, ScreenW - 8, 8, ScreenW - 8 }, ys = { 8, 8, ScreenH - 8, ScreenH - 8 };
             long best = -1;
+            bool bestOut = false;
             for (int i = 0; i < 4; i++)
             {
-                if (xs[i] >= x && xs[i] < x + w && ys[i] >= y && ys[i] < y + h) continue;
+                bool outside = !(xs[i] >= x && xs[i] < x + w && ys[i] >= y && ys[i] < y + h);
                 long dx = xs[i] - (x + w / 2), dy = ys[i] - (y + h / 2);
                 long d = dx * dx + dy * dy;
-                if (d > best) { best = d; px = xs[i]; py = ys[i]; }
+                if ((outside && !bestOut) || (outside == bestOut && d > best)) { best = d; bestOut = outside; px = xs[i]; py = ys[i]; }
             }
-            return best >= 0;
+            return true;
         }
         public void SendMouse(int x, int y, uint flags, int data)
         {
@@ -1243,6 +1244,7 @@ namespace MacroRecorderTests
             hs3.Load(hmcr);
             Check("綁定前景視窗存檔讀檔；舊檔案預設關閉", bkept && !hs3.BindForeground);
             hs3.MoveAway = true;
+            hs3.BindForeground = true;
             hs3.Save(hmcr);
             MacroSlot hs4 = new MacroSlot();
             hs4.Load(hmcr);

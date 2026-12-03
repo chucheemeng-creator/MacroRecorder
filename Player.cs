@@ -54,7 +54,7 @@ namespace MacroRecorder
         long EnglishLayout();                           // 已安裝的英文（非中日韓）鍵盤；沒有傳回 0
         bool SetLayout(IntPtr window, long layout);     // 要求視窗切換輸入語言
         Native.POINT CursorPosition();                  // 目前游標位置（螢幕座標）
-        bool AwayPoint(int x, int y, int w, int h, out int px, out int py);   // 找圖前把游標移開用：離這塊範圍最遠的螢幕角落；沒有合適的點傳回 false
+        bool AwayPoint(int x, int y, int w, int h, out int px, out int py);   // 找圖前把游標移開用：離這塊範圍最遠的螢幕角落（優先選不在範圍裡的）；找不到傳回 false
 
         int[] CaptureScreen(int x, int y, int w, int h);           // 截取一塊畫面（0xRRGGBB）；失敗傳回 null
         bool VirtualScreen(out int x, out int y, out int w, out int h);   // 所有螢幕合起來的範圍

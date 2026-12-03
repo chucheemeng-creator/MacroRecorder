@@ -103,7 +103,7 @@ namespace MacroRecorder
 
         public bool ClientSize(IntPtr window, out int w, out int h) { return ScreenGrab.ClientSize(window, out w, out h); }
 
-        // 範圍所在螢幕的工作區（不含工作列）裡，離範圍中心最遠、而且不在範圍裡的角落（往內縮 8 像素）
+        // 範圍所在螢幕的工作區（不含工作列）裡，離範圍中心最遠的角落，優先選不在範圍裡的（往內縮 8 像素）
         public bool AwayPoint(int x, int y, int w, int h, out int px, out int py)
         {
             px = py = 0;
@@ -111,15 +111,17 @@ namespace MacroRecorder
             System.Drawing.Point[] corners = {
                 new System.Drawing.Point(wa.Left + 8, wa.Top + 8), new System.Drawing.Point(wa.Right - 8, wa.Top + 8),
                 new System.Drawing.Point(wa.Left + 8, wa.Bottom - 8), new System.Drawing.Point(wa.Right - 8, wa.Bottom - 8) };
+            // 優先選不在範圍裡的角落；範圍涵蓋整個螢幕（角落也在裡面）時，還是選最遠的角落
             long best = -1;
+            bool bestOut = false;
             foreach (System.Drawing.Point c in corners)
             {
-                if (c.X >= x && c.X < x + w && c.Y >= y && c.Y < y + h) continue;     // 角落也在範圍裡：移過去沒有用
+                bool outside = !(c.X >= x && c.X < x + w && c.Y >= y && c.Y < y + h);
                 long dx = c.X - (x + w / 2), dy = c.Y - (y + h / 2);
                 long d = dx * dx + dy * dy;
-                if (d > best) { best = d; px = c.X; py = c.Y; }
+                if ((outside && !bestOut) || (outside == bestOut && d > best)) { best = d; bestOut = outside; px = c.X; py = c.Y; }
             }
-            return best >= 0;
+            return true;
         }
 
         public Native.POINT CursorPosition()
