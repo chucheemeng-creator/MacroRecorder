@@ -10,6 +10,8 @@ recovery/
 archive/
 *.slots
 *.counters
+# macro files you record may contain typed text (including passwords)
+*.mcr
 
 # editor / OS
 .vs/

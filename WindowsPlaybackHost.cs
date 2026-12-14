@@ -191,7 +191,7 @@ namespace MacroRecorder
         public int ScreenColor(int x, int y) { return Native.GetScreenColor(x, y); }
 
         public IntPtr FindWindow(WindowRef w) { return Native.FindWindowFor(w, pidNames); }
-        // 不比程式名稱：Sandboxie 裡的程式常常是另一個檔名（例如 GVOnline2）；比視窗類別，類別不同再比標題（見 Native.SameWindowKind）
+        // 不比程式名稱：Sandboxie 裡的程式常常是另一個檔名（例如 app2.exe）；比視窗類別，類別不同再比標題（見 Native.SameWindowKind）
         public bool SameKind(IntPtr h, WindowRef w) { return Native.SameWindowKind(h, w); }
         public string DescribeWindow(IntPtr h) { string t = Native.GetTitle(h); string p = Native.GetProcessName(h, pidNames); string s = t == "" ? p : p + L.T("「", " \"") + t + L.T("」", "\""); return s + L.T("，類別 ", ", class ") + Native.GetClass(h); }
         public bool WindowAlive(IntPtr h) { return Native.IsWindow(h) && Native.IsWindowVisible(h); }
