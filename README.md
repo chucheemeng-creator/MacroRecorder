@@ -3,6 +3,8 @@
 Windows 用的鍵盤與滑鼠巨集工具：錄製動作，之後重複播放。介面有中文與英文。
 A keyboard and mouse macro recorder / player for Windows (WinForms). The UI is available in Traditional Chinese and English.
 
+下載（免編譯）/ Download (no build needed)：到 GitHub 的 Releases 頁面下載 `MacroRecorder_v*.zip`
+
 目前版本 / Current version: **v4.86**（完整更新紀錄在 [`Program.cs`](Program.cs) 檔頭 / the full changelog is at the top of `Program.cs`）
 
 ## 功能
