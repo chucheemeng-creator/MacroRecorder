@@ -129,7 +129,8 @@ namespace MacroRecorder
                 {
                     foreach (string raw in System.IO.File.ReadAllLines(p, Encoding.UTF8))
                     {
-                        if (raw.Trim() == "" || raw.StartsWith("#")) continue;
+                        // 標題的註解行沒有 Tab；名稱用 # 開頭的計數有
+                        if (raw.Trim() == "" || (raw.StartsWith("#") && raw.IndexOf('\t') < 0)) continue;
                         string[] f = raw.Split('\t');
                         long v;
                         if (f.Length >= 2 && f[0].Trim() != "" && long.TryParse(f[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out v))
@@ -170,9 +171,12 @@ namespace MacroRecorder
         {
             MemCounters = null;
             string p = CountersPath();
-            if (p == "" || !System.IO.File.Exists(p)) return "";
+            if (p == "") return "";
             try
             {
+                // 連寫到一半的暫存檔一起刪，不然下次讀取會把舊數字救回來
+                System.IO.File.Delete(p + ".tmp");
+                System.IO.File.Delete(p + ".part");
                 System.IO.File.Delete(p);
                 return "";
             }
@@ -283,9 +287,12 @@ namespace MacroRecorder
         public void Save(string path)
         {
             AppPaths.WriteAllTextSafe(path, ToText());
+            bool first = File == "";
             File = path;
             MissingFile = "";
             Dirty = false;
+            // 還沒存檔時累積的計數：現在寫成檔案（原本就有計數檔的話不蓋掉）
+            if (first && MemCounters != null && !AppPaths.FileExists(CountersPath())) SaveCounters(MemCounters);
         }
 
         // 讀檔失敗時丟出例外，原本的內容不會被動到
@@ -348,9 +355,10 @@ namespace MacroRecorder
             bool moveAway = false;       // 舊檔案沒有這一欄：關閉
             decimal speed = 1M;
             int lineNo = 0;
+            string[] all = System.IO.File.ReadAllLines(path, Encoding.UTF8);     // 讀不到檔案的錯誤原樣丟出去
             try
             {
-                foreach (string raw in System.IO.File.ReadAllLines(path, Encoding.UTF8))
+                foreach (string raw in all)
                 {
                     lineNo++;
                     string line = raw.Trim();

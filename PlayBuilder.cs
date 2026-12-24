@@ -115,6 +115,16 @@ namespace MacroRecorder
             FlowInfo f;
             string err = MacroFlow.Analyze(s.Events, out f);
             if (err != "") return err;
+            // 停用了「如果」卻留著它的「否則」：會悄悄掛到外層的「如果」上
+            Stack<bool> offIf = new Stack<bool>();
+            foreach (MacroEvent e in s.Events)
+            {
+                if (e.Type == EventType.If) offIf.Push(e.Disabled);
+                else if (e.Type == EventType.Else && offIf.Count > 0 && offIf.Peek() && !e.Disabled)
+                    return L.T("「如果」停用了，它的「否則」沒有停用：請一起停用。", "An \"If\" is disabled but its \"Else\" is not: disable them together.");
+                else if (e.Type == EventType.EndIf && offIf.Count > 0) offIf.Pop();
+            }
+
             List<MacroEvent> enabled = new List<MacroEvent>();
             foreach (MacroEvent e in s.Events) if (!e.Disabled) enabled.Add(e);
             if (MacroFlow.Analyze(enabled, out f) != "")
@@ -180,7 +190,15 @@ namespace MacroRecorder
                 string line = prefix + "→#" + slotNo + ":" + (i + 1).ToString(CultureInfo.InvariantCulture);
                 MacroEvent c = e.Clone();
                 int nw;
-                if (c.HasPosition && c.Win >= 0) c.Win = map.TryGetValue(c.Win, out nw) ? nw : -1;
+                if (c.HasPosition && c.Win >= 0)
+                {
+                    if (!map.TryGetValue(c.Win, out nw))      // 改成螢幕座標會點到不相干的地方
+                    {
+                        stack.RemoveAt(stack.Count - 1);
+                        return L.Fmt("{0}：找不到這個動作記錄的視窗資料（編號 {1}）。", "{0}: the window data for this action (number {1}) is missing.", line, c.Win);
+                    }
+                    c.Win = nw;
+                }
                 plan.Events.Add(c);
                 plan.Lines.Add(line);
                 if (e.Type == EventType.CallMacro)

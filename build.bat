@@ -8,6 +8,8 @@ if not exist "%CSC%" set CSC=%WINDIR%\Microsoft.NET\Framework\v4.0.30319\csc.exe
 if errorlevel 1 (
   echo.
   echo BUILD FAILED
+  pause
+  exit /b 1
 ) else (
   echo.
   echo OK: MacroRecorder.exe

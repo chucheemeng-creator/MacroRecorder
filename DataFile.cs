@@ -21,9 +21,12 @@ namespace MacroRecorder
 
         public static DataFile Load(string path, bool header)
         {
-            byte[] b = File.ReadAllBytes(path);
+            byte[] b = ReadShared(path);
             string text;
-            try
+            // Excel 另存「Unicode 文字」是 UTF-16（開頭有 BOM）
+            if (b.Length >= 2 && b[0] == 0xFF && b[1] == 0xFE) text = Encoding.Unicode.GetString(b, 2, b.Length - 2);
+            else if (b.Length >= 2 && b[0] == 0xFE && b[1] == 0xFF) text = Encoding.BigEndianUnicode.GetString(b, 2, b.Length - 2);
+            else try
             {
                 text = new UTF8Encoding(false, true).GetString(b);
                 if (text.Length > 0 && text[0] == '\uFEFF') text = text.Substring(1);
@@ -34,6 +37,17 @@ namespace MacroRecorder
             }
             bool csv = string.Equals(Path.GetExtension(path), ".csv", StringComparison.OrdinalIgnoreCase);
             return Parse(text, csv, header);
+        }
+
+        // Excel 開著的檔案也要讀得到
+        static byte[] ReadShared(string path)
+        {
+            using (FileStream fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (MemoryStream ms = new MemoryStream())
+            {
+                fs.CopyTo(ms);
+                return ms.ToArray();
+            }
         }
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]

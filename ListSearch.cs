@@ -56,7 +56,7 @@ namespace MacroRecorder
             }
             for (int k = hits.Count - 1; k >= 0; k--)
                 if (hits[k] < current || (include && hits[k] == current)) return k;
-            wrapped = true;
+            wrapped = current >= 0;
             return hits.Count - 1;
         }
 

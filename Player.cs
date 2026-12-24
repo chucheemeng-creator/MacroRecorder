@@ -228,7 +228,7 @@ namespace MacroRecorder
             FlowInfo flow = job.Flow;
             string label = job.Label;
             int loops = job.Loops;
-            double speed = job.Speed;
+            double speed = job.Speed > 0 ? job.Speed : 1;
 
             // 記錄目前「按下但還沒放開」的鍵，停止時統一放開，避免卡鍵
             Dictionary<string, MacroEvent> pressed = new Dictionary<string, MacroEvent>();
@@ -308,7 +308,9 @@ namespace MacroRecorder
                 {
                     string df, dc;
                     MacroEvent.SplitCommand(ce.Text, out df, out dc);
-                    if (dc != "") { CounterRef(dc); dataCounters.Add(dc); }
+                    if (dc == "") dc = L.T("第幾筆", "row");      // 和 ReadData 的預設名稱一樣
+                    CounterRef(dc);
+                    dataCounters.Add(dc);
                 }
             }
             LogStart(job);
@@ -338,6 +340,7 @@ namespace MacroRecorder
                     {
                         result.Cancelled = true;
                         Log(L.T("播放前倒數時被停止", "Stopped during the countdown before playing"));
+                        LogEnd(job, result, total);
                         return result;
                     }
                 }
@@ -346,6 +349,7 @@ namespace MacroRecorder
                 {
                     Log(bindError);
                     result.Error = bindError;
+                    LogEnd(job, result, total);
                     return result;
                 }
             }
@@ -390,6 +394,7 @@ namespace MacroRecorder
                         EventType t = e.Type;
                         bool reentry = t == EventType.Loop && loopReentry[pc];
                         if (!reentry && !retry) target += Jitter(e.Delay / speed);
+                        bool redo = retry;      // 解鎖後重做的同一個動作：中斷點不再停第二次
                         retry = false;
                         if (!WaitUntil(sw, ref target)) break;
 
@@ -400,7 +405,7 @@ namespace MacroRecorder
                             pauseWhy = 2;
                             pauseRequested = true;
                         }
-                        else if (e.Breakpoint && useBreakpoints)
+                        else if (e.Breakpoint && useBreakpoints && !redo)
                         {
                             pauseWhy = 1;
                             pauseRequested = true;
@@ -1052,7 +1057,12 @@ namespace MacroRecorder
                 if (!m.Groups[2].Success && dataFields.TryGetValue(key, out field)) return field;   // 資料欄位優先
                 long v;
                 if (!counters.TryGetValue(key, out v)) return m.Value;
-                return m.Groups[2].Success ? v.ToString(m.Groups[2].Value, CultureInfo.InvariantCulture) : v.ToString(CultureInfo.InvariantCulture);
+                if (m.Groups[2].Success)
+                {
+                    try { return v.ToString(m.Groups[2].Value, CultureInfo.InvariantCulture); }
+                    catch (FormatException) { }      // 寫錯的格式（例如 {次數:Z}）：照一般數字顯示，不要中斷播放
+                }
+                return v.ToString(CultureInfo.InvariantCulture);
             });
         }
 
@@ -1138,11 +1148,14 @@ namespace MacroRecorder
             List<Native.POINT> path = GlidePath(c.X, c.Y, x, y, steps, rng);
             const uint abs = Native.MOUSEEVENTF_MOVE | Native.MOUSEEVENTF_ABSOLUTE | Native.MOUSEEVENTF_VIRTUALDESK;
             Stopwatch gs = Stopwatch.StartNew();
+            double glideP0 = pausedMs;
             for (int i = 0; i < path.Count; i++)
             {
                 if (stopRequested) break;
                 host.SendMouse(path[i].X, path[i].Y, abs, 0);
-                if (i < path.Count - 1 && !WaitUntil(gs, dur * (i + 1) / path.Count)) break;
+                // 中途暫停的時間加回去，繼續後照原本的速度滑完
+                double due = dur * (i + 1) / path.Count + (pausedMs - glideP0);
+                if (i < path.Count - 1 && !WaitUntil(gs, due)) break;
             }
             return (int)gs.ElapsedMilliseconds;
         }
@@ -1424,7 +1437,7 @@ namespace MacroRecorder
             if (full == null) return light;
 
             bool sameState = same && full.Ime == imeCache.Ime && full.Open == imeCache.Open && full.Conversion == imeCache.Conversion;
-            imeStable = sameState ? imeStable + 1 : 1;
+            imeStable = !full.ImeRead ? 0 : sameState ? imeStable + 1 : 1;     // 讀不到輸入法時不要沿用
             imeCache = full.Clone();
             imeCacheAt = now;
             imeCacheEpoch = imeEpoch;
@@ -1723,6 +1736,8 @@ namespace MacroRecorder
             fx = fy = -1;
             fail = "";
             ok = true;
+            lastHay = null;      // 這次沒截到圖時，不要拿上一個找圖動作的畫面來報「最接近的位置」
+            lastTpl = null;
             ImageSpec spec = ImageSpec.Parse(e.Text);
             if (spec == null)
             {
@@ -1777,7 +1792,19 @@ namespace MacroRecorder
             int nowDpi = 0;
             if (spec.Dpi > 0 || spec.Extra.Count > 0)
             {
-                try { nowDpi = host.DpiAt(rx + rw / 2, ry + rh / 2); } catch { }
+                // 視窗為基準時看「視窗」在哪個螢幕：還沒換算的位置可能落到隔壁縮放不同的螢幕
+                int dx = rx + rw / 2, dy = ry + rh / 2;
+                if (e.Win >= 0)
+                {
+                    int cw, ch;
+                    if (host.ClientSize(resolvedWindow, out cw, out ch) && cw > 0 && ch > 0)
+                    {
+                        dx = origin.X + cw / 2;
+                        dy = origin.Y + ch / 2;
+                        if (rel.IsEmpty) { dx = rx + cw / 2; dy = ry + ch / 2; }
+                    }
+                }
+                try { nowDpi = host.DpiAt(dx, dy); } catch { }
             }
             ImageVariant v = spec.Pick(nowDpi);
             ImageTemplate tpl = TemplateOf(e, spec, v);
@@ -2410,6 +2437,7 @@ namespace MacroRecorder
                 while (!stopRequested && cd.ElapsedMilliseconds < pauseResumeMs)
                 {
                     if (pauseRequested) { again = true; break; }
+                    if (stepPending) break;      // 倒數中按單步：不等了，做一個動作就停
                     long left = (pauseResumeMs - cd.ElapsedMilliseconds + 999) / 1000;
                     host.Status(L.Fmt("{0}：{1} 秒後繼續播放（按 {2} 再暫停、按 {3} 停止）", "{0}: continuing in {1} s ({2} to pause again, {3} to stop)",
                         playLabel, left, pauseKeyText, stopKeyText));

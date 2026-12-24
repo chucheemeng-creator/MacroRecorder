@@ -79,7 +79,12 @@ namespace MacroRecorder
         // forward：往下找；include：目前這一行也算（打字時邊打邊找）
         void FindStep(bool forward, bool include)
         {
-            if (!findBar.Visible) { ShowFind(); return; }
+            if (recording) return;      // 錄製中清單的筆數比資料慢一拍
+            if (!findBar.Visible)
+            {
+                if (include || txtFind.Text == "") { ShowFind(); return; }
+                findBar.Visible = true;      // 搜尋列關著按 F3：打開並照方向找下一個
+            }
             lblFind.ForeColor = SystemColors.ControlText;
             string q = txtFind.Text;
             if (ListSearch.Terms(q).Length == 0)
@@ -115,7 +120,7 @@ namespace MacroRecorder
         // 把符合的全部選起來（之後可以一起停用、刪除、改延遲…）
         void SelectAllMatches()
         {
-            if (ListSearch.Terms(txtFind.Text).Length == 0) return;
+            if (recording || ListSearch.Terms(txtFind.Text).Length == 0) return;
             List<int> hits = FindHits();
             lblFind.ForeColor = hits.Count == 0 ? Color.Firebrick : SystemColors.ControlText;
             if (hits.Count == 0)

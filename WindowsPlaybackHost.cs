@@ -26,6 +26,16 @@ namespace MacroRecorder
         readonly PlaybackLog log;
         readonly Dictionary<uint, string> pidNames = new Dictionary<uint, string>();
         readonly Dictionary<uint, int> elevation = new Dictionary<uint, int>();
+        int cacheTick = Environment.TickCount;
+
+        // 長時間播放時 Windows 會重複使用 PID（查詢失敗的空白結果也會被記住）：快取只用 10 秒
+        void ExpireCaches()
+        {
+            if (unchecked(Environment.TickCount - cacheTick) < 10000) return;
+            cacheTick = Environment.TickCount;
+            pidNames.Clear();
+            elevation.Clear();
+        }
 
         public WindowsPlaybackHost(Action<string> status, Action<string> warn, PlaybackLog log)
         {
@@ -45,7 +55,7 @@ namespace MacroRecorder
 
         public int DpiAt(int x, int y) { return ScreenGrab.DpiAt(x, y); }
 
-        public IntPtr FindWindowTitled(WindowRef w, string titlePart) { return Native.FindWindowTitled(w, titlePart, pidNames); }
+        public IntPtr FindWindowTitled(WindowRef w, string titlePart) { ExpireCaches(); return Native.FindWindowTitled(w, titlePart, pidNames); }
 
         public bool SetWindowState(IntPtr h, int mode, int x, int y, int w, int hh) { return Native.SetWindowState(h, mode, x, y, w, hh); }
 
@@ -160,6 +170,7 @@ namespace MacroRecorder
             if (h == IntPtr.Zero) return "";
             uint pid = Native.GetPid(h);
             int el;
+            ExpireCaches();
             if (!elevation.TryGetValue(pid, out el))
             {
                 el = Native.ProcessElevation(pid);
@@ -190,7 +201,7 @@ namespace MacroRecorder
         public void SendMouseButton(uint flags, int data) { Native.SendMouseButton(flags, data); }
         public int ScreenColor(int x, int y) { return Native.GetScreenColor(x, y); }
 
-        public IntPtr FindWindow(WindowRef w) { return Native.FindWindowFor(w, pidNames); }
+        public IntPtr FindWindow(WindowRef w) { ExpireCaches(); return Native.FindWindowFor(w, pidNames); }
         // 不比程式名稱：Sandboxie 裡的程式常常是另一個檔名（例如 app2.exe）；比視窗類別，類別不同再比標題（見 Native.SameWindowKind）
         public bool SameKind(IntPtr h, WindowRef w) { return Native.SameWindowKind(h, w); }
         public string DescribeWindow(IntPtr h) { string t = Native.GetTitle(h); string p = Native.GetProcessName(h, pidNames); string s = t == "" ? p : p + L.T("「", " \"") + t + L.T("」", "\""); return s + L.T("，類別 ", ", class ") + Native.GetClass(h); }

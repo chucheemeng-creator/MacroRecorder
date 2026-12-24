@@ -290,6 +290,7 @@ namespace MacroRecorder
 
         void Capture()
         {
+            if (grabbing) return;
             Rectangle r;
             Bitmap shot;
             Point origin;
@@ -382,7 +383,7 @@ namespace MacroRecorder
             tpl = fresh;
             dpi = freshDpi;
             textThr = 0;      // 換了圖：舊圖的門檻不能沿用（之後才勾文字模式時，會照新的圖重新算）
-            if (chkText != null && chkText.Checked) numThr.Value = ImageTemplate.AutoThreshold(fresh);
+            if (chkText != null && chkText.Checked) numThr.Value = textThr = ImageTemplate.AutoThreshold(fresh);
             if (btnAutoThr != null) btnAutoThr.Enabled = chkText.Checked;
             base64 = fresh.ToBase64();
             extras.Clear();
@@ -440,8 +441,9 @@ namespace MacroRecorder
             if (grabbing || dialog.IsDisposed) return;
             grabbing = true;
             Point saved = System.Windows.Forms.Cursor.Position;
+            Form owner = dialog.Owner;       // 對話框被關掉後就問不到了
             PointPicker.Ghost(dialog, true);
-            if (dialog.Owner != null) PointPicker.Ghost(dialog.Owner, true);
+            if (owner != null) PointPicker.Ghost(owner, true);
             try
             {
                 System.Windows.Forms.Cursor.Position = FarCorner(avoid);
@@ -455,9 +457,9 @@ namespace MacroRecorder
                 grabbing = false;
                 System.Windows.Forms.Cursor.Position = saved;
                 // 等待中使用者按了 Esc / Enter 把對話框關掉了：不能再碰已經釋放的視窗
+                if (owner != null && !owner.IsDisposed) PointPicker.Ghost(owner, false);
                 if (!dialog.IsDisposed)
                 {
-                    if (dialog.Owner != null && !dialog.Owner.IsDisposed) PointPicker.Ghost(dialog.Owner, false);
                     PointPicker.Ghost(dialog, false);
                     dialog.Activate();
                 }
@@ -575,6 +577,7 @@ namespace MacroRecorder
         {
             Rectangle v = ScreenGrab.VirtualScreen();
             r.Intersect(v);
+            if (WinRoot != IntPtr.Zero && !Native.IsWindow(WinRoot)) WinRoot = IntPtr.Zero;     // 截圖後目標視窗關掉了
             // 圖片是在別的縮放下截的：範圍要和圖片用同一種單位（截圖時的縮放）存起來，
             // 播放時再一起換算成現在的大小。例如截圖 100%、現在 150% 時，框出的 90×60 存成 60×40
             double back = 1;
@@ -616,6 +619,7 @@ namespace MacroRecorder
 
         void SelectRegion()
         {
+            if (grabbing) return;
             Rectangle r;
             Bitmap shot;
             Point origin;
@@ -708,11 +712,15 @@ namespace MacroRecorder
             }
             r = screenRect;
             Native.POINT org = new Native.POINT();
+            int cw = 0, ch = 0;
             bool rel = UseWindow && relKnown && WindowOrigin(out org);
             if (rel) r.Location = new Point(org.X + relPos.X, org.Y + relPos.Y);
             if (scaled)
             {
-                double f = ImageScale.Factor(dpi, ScreenGrab.DpiAt(r.X + r.Width / 2, r.Y + r.Height / 2));
+                // 視窗為基準時看「視窗」在哪個螢幕：還沒換算的位置可能落到隔壁縮放不同的螢幕
+                Point probe = rel && ScreenGrab.ClientSize(CurrentWindow(), out cw, out ch)
+                    ? new Point(org.X + cw / 2, org.Y + ch / 2) : new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
+                double f = ImageScale.Factor(dpi, ScreenGrab.DpiAt(probe.X, probe.Y));
                 if (f != 1)
                     r = rel ? ImageScale.Region(new Point(org.X, org.Y), new Rectangle(relPos, screenRect.Size), f, true)
                             : ImageScale.Region(Point.Empty, r, f, false);
@@ -725,6 +733,7 @@ namespace MacroRecorder
         // 兩個結果都列出相似度，方便決定相似度要設多少
         void RunTest()
         {
+            if (grabbing) return;
             if (!Ready)
             {
                 lblTest.Text = L.T("請先截取圖片", "Capture an image first");
@@ -826,8 +835,10 @@ namespace MacroRecorder
                     area.X + fx + t.W / 2, area.Y + fy + t.H / 2, pct, ms);
             }
             int bx, by;
-            pct = ImageSearch.BestMatch(px, area.Width, area.Height, t, tol, bg, out bx, out by);
-            return L.Fmt("沒找到；最接近 ({0}, {1})，相似度 {2}%（設定要 {3}%）", "not found; closest ({0}, {1}), {2}% similar ({3}% required)",
+            // 大範圍配大圖片可能要掃很久：最多 5 秒，不要讓視窗一直沒回應
+            Stopwatch limit = Stopwatch.StartNew();
+            pct = ImageSearch.BestMatch(px, area.Width, area.Height, t, tol, bg, () => limit.ElapsedMilliseconds > 5000, out bx, out by);
+            return (limit.ElapsedMilliseconds > 5000 ? L.T("（只掃了一部分）", "(partial scan) ") : "") + L.Fmt("沒找到；最接近 ({0}, {1})，相似度 {2}%（設定要 {3}%）", "not found; closest ({0}, {1}), {2}% similar ({3}% required)",
                 area.X + bx + t.W / 2, area.Y + by + t.H / 2, pct, Similarity);
         }
 

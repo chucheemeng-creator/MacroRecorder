@@ -708,9 +708,12 @@ namespace MacroRecorder
         {
             try
             {
-                SendMouseButton(MOUSEEVENTF_LEFTUP, 0);
-                SendMouseButton(MOUSEEVENTF_RIGHTUP, 0);
-                SendMouseButton(MOUSEEVENTF_MIDDLEUP, 0);
+                // 只放開真的按著的：沒按著也送「右鍵放開」可能跳出右鍵選單
+                if (IsKeyDown(0x01)) SendMouseButton(MOUSEEVENTF_LEFTUP, 0);
+                if (IsKeyDown(0x02)) SendMouseButton(MOUSEEVENTF_RIGHTUP, 0);
+                if (IsKeyDown(0x04)) SendMouseButton(MOUSEEVENTF_MIDDLEUP, 0);
+                if (IsKeyDown(0x05)) SendMouseButton(MOUSEEVENTF_XUP, 1);
+                if (IsKeyDown(0x06)) SendMouseButton(MOUSEEVENTF_XUP, 2);
                 foreach (int vk in new int[] { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C })
                     if (IsKeyDown(vk)) SendKey(vk, 0, vk == 0xA3 || vk == 0xA5 || vk == 0x5B || vk == 0x5C, true);
             }
@@ -733,6 +736,8 @@ namespace MacroRecorder
 
         public static void SendKey(int vk, int scan, bool extended, bool keyUp)
         {
+            // VK_PACKET（觸控鍵盤、Emoji 選單打的字）：掃描碼其實是那個字
+            if (vk == 0xE7 && scan > 0) { SendUnicode((char)scan, keyUp); return; }
             INPUT input = new INPUT();
             input.type = INPUT_KEYBOARD;
             input.u.ki.wVk = (ushort)vk;

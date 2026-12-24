@@ -24,3 +24,4 @@ if not "%ZH%%EN%"=="00" (
   echo ALL TESTS PASSED
 )
 pause
+if not "%ZH%%EN%"=="00" exit /b 1

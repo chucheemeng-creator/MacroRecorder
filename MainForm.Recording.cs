@@ -158,6 +158,8 @@ namespace MacroRecorder
             recCleared = false;
             if (!cur.IsEmpty)
             {
+                // 收在系統匣時按熱鍵：先把視窗叫出來，確認框才不會藏在別的視窗後面
+                if (!Visible || WindowState == FormWindowState.Minimized) ShowFromTray();
                 DialogResult r = Ask(
                     L.Fmt("{0} 目前已有 {1} 個動作。\n\n是 = 清除後重新錄製\n否 = 接在後面繼續錄製", "{0} already has {1} actions.\n\nYes = clear and record again\nNo = keep them and append", cur.Label(), cur.Events.Count),
                     MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
@@ -188,10 +190,11 @@ namespace MacroRecorder
             msHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, msProc, Native.GetModuleHandle(null), 0);
             if (msHook == IntPtr.Zero)
             {
+                int hookError = Marshal.GetLastWin32Error();     // 先記下來：UpdateUi 會把錯誤碼蓋掉
                 if (recCleared) cur.PushUndo(recSnapshot);   // 已經清掉了，至少能復原
                 recSnapshot = null;
                 UpdateUi();
-                Ask(L.T("無法安裝滑鼠掛鉤，錯誤碼 ", "Could not install the mouse hook. Error code ") + Marshal.GetLastWin32Error(), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Ask(L.T("無法安裝滑鼠掛鉤，錯誤碼 ", "Could not install the mouse hook. Error code ") + hookError, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
@@ -503,7 +506,7 @@ namespace MacroRecorder
             IntPtr h = Native.WindowFromPoint(pt);
             if (h == IntPtr.Zero) return;
             IntPtr root = Native.GetAncestor(h, Native.GA_ROOT);
-            if (root == IntPtr.Zero || root == myHandle) return;
+            if (root == IntPtr.Zero || Native.GetPid(root) == myPid) return;     // 本程式的視窗、選單都不記
 
             Native.POINT origin = new Native.POINT();
             if (!Native.ClientToScreen(root, ref origin)) return;
@@ -533,14 +536,16 @@ namespace MacroRecorder
                         if (up && heldHotkeys.Remove(vk)) return new IntPtr(1);
                         if (down && heldHotkeys.Contains(vk)) { heldStamp = Environment.TickCount; return new IntPtr(1); }
 
-                        if (down && !capturingHotkeys)
+                        // 對話框開著時照常把按鍵給對話框；按著 Win 的是系統快捷鍵，不當熱鍵
+                        if (down && !capturingHotkeys && modalDepth == 0
+                            && !Native.IsKeyDown(Native.VK_LWIN) && !Native.IsKeyDown(Native.VK_RWIN))
                         {
                             bool ctrl = Native.IsKeyDown(Native.VK_CONTROL);
                             bool shift = Native.IsKeyDown(Native.VK_SHIFT);
                             bool alt = Native.IsKeyDown(Native.VK_MENU);
 
                             // Ctrl+Alt+F1~F12：播放對應的巨集（錄製中不攔截，照常錄進去）
-                            if (!recording && key >= Keys.F1 && key <= Keys.F12 && ctrl && alt)
+                            if (!recording && key >= Keys.F1 && key <= Keys.F12 && ctrl && alt && !shift)
                             {
                                 heldHotkeys.Add(vk);
                                 heldStamp = Environment.TickCount;
@@ -561,7 +566,7 @@ namespace MacroRecorder
                             {
                                 heldHotkeys.Add(vk);
                                 heldStamp = Environment.TickCount;
-                                if (recording && modalDepth == 0)
+                                if (recording)
                                 {
                                     if (which == HkRecord || which == HkStop) recStopping = true;
                                     else if (which == HkPause && !recPaused) recPausing = true;

@@ -649,6 +649,7 @@ namespace MacroRecorder
             }
             catch
             {
+                Dispose();       // 配置到一半失敗時不要留下半套的緩衝區
                 return null;     // 例如鎖定畫面、UAC 提示時截不到
             }
         }

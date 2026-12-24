@@ -30,9 +30,9 @@ namespace MacroRecorder
         // 只改名詞，不改動詞：英文句子寫成不需要跟著數量變的動詞，例如「Blocked by Windows: {0} inputs」
         // 而不是「{0} inputs were blocked」。用到新的名詞時加進下面的清單
         static readonly Regex one = new Regex(
-            @"(?<![\d.,\-])\b1 ((?:more |selected |disabled |mouse |keyboard |simulated key / mouse )?)" +
+            @"(?<![\d.,\-+])\b1 ((?:more |selected |disabled |mouse |keyboard |simulated key / mouse |macro |window |""Run program"" )?)" +
             @"(action|round|time|row|macro|step|minute|second|hour|day|level|keystroke|input|file|backup|counter|match|pass|image" +
-            @"|warning|error|problem|item|record|slot|setting|window|field|character)(es|s)\b");
+            @"|warning|error|problem|item|record|slot|setting|window|field|character|breakpoint|call|id)(es|s)\b");
         static readonly Regex oneEntry = new Regex(@"(?<![\d.,\-])\b1 (entr)ies\b");
 
         public static string Singular(string s)

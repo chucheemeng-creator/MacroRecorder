@@ -837,6 +837,7 @@ namespace MacroRecorder
             ApplyWindowLayout();
 
             LoadSlotsFromConfig();
+            LoadSchedulesFromConfig();     // 要在任何對話框之前：不然暫停中的排程會偷跑，設定還可能被蓋掉
             configReady = true;
             CheckRecovery();
             LoadSettingsToUi();
@@ -848,7 +849,6 @@ namespace MacroRecorder
                 Ask(L.T("無法安裝鍵盤掛鉤，錯誤碼 ", "Could not install the keyboard hook. Error code ") + Marshal.GetLastWin32Error(), MessageBoxButtons.OK, MessageBoxIcon.Error);
 
             CleanupLogsLater();
-            LoadSchedulesFromConfig();
             StartAutoRunCountdown();
             CheckSchedules();
         }

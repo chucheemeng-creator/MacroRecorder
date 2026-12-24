@@ -27,13 +27,24 @@ namespace MacroRecorder
         {
             using (ScheduleListForm f = new ScheduleListForm(schedules, schedulePaused, SlotLabels()))
             {
+                List<ScheduleEntry> live = new List<ScheduleEntry>(schedules);
+                List<string> before = new List<string>();
+                foreach (ScheduleEntry x in live) before.Add(x.ToLine());
                 modalDepth++;
                 DialogResult r;
                 try { r = f.ShowDialog(this); }
                 finally { modalDepth--; }
                 if (r != DialogResult.OK) return;
                 bool wasPaused = schedulePaused;
-                schedules = f.Result;
+                // 對話框開著時原本的排程還在走：沒有改過的那幾個沿用現在的狀態，不要用打開時的複本蓋回去
+                List<ScheduleEntry> merged = new List<ScheduleEntry>();
+                foreach (ScheduleEntry x in f.Result)
+                {
+                    int i = before.IndexOf(x.ToLine());
+                    merged.Add(i >= 0 ? live[i] : x);
+                    if (i >= 0) before[i] = null;
+                }
+                schedules = merged;
                 schedulePaused = f.Paused;
                 if (wasPaused && !schedulePaused) foreach (ScheduleEntry e in schedules) e.Reset();
             }

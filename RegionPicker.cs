@@ -93,7 +93,7 @@ namespace MacroRecorder
             }
             if (e.Button != MouseButtons.Left) return;
             dragging = true;
-            start = e.Location;
+            start = InShot(e.Location);
             SetSelection(new Rectangle(start, Size.Empty));
         }
 
@@ -101,8 +101,9 @@ namespace MacroRecorder
         {
             base.OnMouseMove(e);
             if (!dragging) return;
-            int x1 = Math.Min(start.X, e.X), y1 = Math.Min(start.Y, e.Y);
-            int x2 = Math.Max(start.X, e.X), y2 = Math.Max(start.Y, e.Y);
+            Point at = InShot(e.Location);
+            int x1 = Math.Min(start.X, at.X), y1 = Math.Min(start.Y, at.Y);
+            int x2 = Math.Max(start.X, at.X), y2 = Math.Max(start.Y, at.Y);
             SetSelection(new Rectangle(x1, y1, x2 - x1 + 1, y2 - y1 + 1));
         }
 
@@ -120,12 +121,18 @@ namespace MacroRecorder
             DialogResult = DialogResult.OK;
         }
 
+        // 拖到截圖外面時停在邊上：超出 1 個像素，裁切圖片就會出錯
+        Point InShot(Point p)
+        {
+            return new Point(Math.Max(0, Math.Min(shot.Width - 1, p.X)), Math.Max(0, Math.Min(shot.Height - 1, p.Y)));
+        }
+
         void SetSelection(Rectangle r)
         {
             Rectangle old = sel;
             sel = r;
             Rectangle dirty = Rectangle.Union(old, r);
-            dirty.Inflate(4, 30);
+            dirty.Inflate(120, 30);      // 尺寸標籤比很窄的選取框寬
             Invalidate(dirty);
         }
 
@@ -141,14 +148,19 @@ namespace MacroRecorder
             base.Dispose(disposing);
         }
 
+        static bool picking;
+
         // 框選一塊範圍。成功時 rect 是螢幕座標，shot 是當時整個畫面的截圖（呼叫的人要 Dispose），virtOrigin 是截圖左上角的螢幕座標
         public static bool Pick(Form dialog, string hint, out Rectangle rect, out Bitmap shot, out Point virtOrigin)
         {
             rect = Rectangle.Empty;
             shot = null;
             virtOrigin = Point.Empty;
+            if (picking) return false;      // 下面的 DoEvents 可能又處理到同一顆按鈕
+            picking = true;
+            Form owner = dialog.Owner;
             PointPicker.Ghost(dialog, true);
-            if (dialog.Owner != null) PointPicker.Ghost(dialog.Owner, true);
+            if (owner != null) PointPicker.Ghost(owner, true);
             try
             {
                 Application.DoEvents();
@@ -176,9 +188,13 @@ namespace MacroRecorder
             }
             finally
             {
-                if (dialog.Owner != null) PointPicker.Ghost(dialog.Owner, false);
-                PointPicker.Ghost(dialog, false);
-                dialog.Activate();
+                picking = false;
+                if (owner != null && !owner.IsDisposed) PointPicker.Ghost(owner, false);
+                if (!dialog.IsDisposed)
+                {
+                    PointPicker.Ghost(dialog, false);
+                    dialog.Activate();
+                }
             }
         }
     }

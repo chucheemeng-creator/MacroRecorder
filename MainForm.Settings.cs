@@ -116,8 +116,18 @@ namespace MacroRecorder
             return true;
         }
 
+        bool closingNow;
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            if (closingNow) { e.Cancel = true; return; }
+            closingNow = true;
+            try { CloseForm(e); }
+            finally { closingNow = false; }
+        }
+
+        void CloseForm(FormClosingEventArgs e)
+        {
+            CommitPendingEdit();
             if (e.CloseReason == CloseReason.UserClosing)
             {
                 // 按 X：收進系統匣，程式繼續在背景執行
@@ -231,6 +241,7 @@ namespace MacroRecorder
         }
 
         MethodInvoker tipClick;     // 目前這則通知被按下時要做的事
+        Font trayBold;
 
         // 右下角通知（Windows 10 / 11 會顯示成通知卡片，也會留在通知中心）
         // 播放中的提示（暫停、中斷點、提醒）：主視窗開著（沒有縮小）時，狀態列就看得到，不另外跳出
@@ -256,10 +267,14 @@ namespace MacroRecorder
         void TrayMenu_Opening(object sender, System.ComponentModel.CancelEventArgs e)
         {
             ContextMenuStrip m = tray.ContextMenuStrip;
+            List<ToolStripItem> oldItems = new List<ToolStripItem>();
+            foreach (ToolStripItem it in m.Items) oldItems.Add(it);
             m.Items.Clear();
+            foreach (ToolStripItem it in oldItems) it.Dispose();
 
             ToolStripMenuItem show = new ToolStripMenuItem(L.T("顯示視窗", "Show window"), null, delegate { ShowFromTray(); });
-            show.Font = new Font(show.Font, FontStyle.Bold);
+            if (trayBold == null) trayBold = new Font(show.Font, FontStyle.Bold);
+            show.Font = trayBold;
             m.Items.Add(show);
             m.Items.Add(new ToolStripSeparator());
 
@@ -494,6 +509,7 @@ namespace MacroRecorder
         // force = true：不管內容有沒有變都寫（當機、關機時）
         void Autosave(bool force)
         {
+            lock (lastAutosave)      // 當機時背景執行緒也會呼叫
             foreach (MacroSlot s in slots)
             {
                 if (!s.Dirty || s.IsEmpty)
@@ -536,7 +552,7 @@ namespace MacroRecorder
         // 存檔、換掉或清空這一格之後：舊的自動備份立刻刪掉，不然當機還原會用舊版蓋掉新版
         void ClearRecovery(MacroSlot s)
         {
-            lastAutosave.Remove(s.Number);
+            lock (lastAutosave) lastAutosave.Remove(s.Number);
             Recovery.Delete(recoveryDir, s.Number);
         }
 
@@ -732,9 +748,9 @@ namespace MacroRecorder
             // 視窗版面（實體像素）。最大化或縮小時，記的是還原後的位置與大小
             Rectangle b = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
             if (b.Width > 0 && b.Height > 0)
-                sb.AppendLine("opt\tbounds\t" + b.X + "," + b.Y + "," + b.Width + "," + b.Height);
+                sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "opt\tbounds\t{0},{1},{2},{3}", b.X, b.Y, b.Width, b.Height));
             sb.AppendLine("opt\tmax\t" + (lastNonMinState == FormWindowState.Maximized ? "1" : "0"));
-            sb.AppendLine("opt\tsplit\t" + split.SplitterDistance);
+            sb.AppendLine("opt\tsplit\t" + split.SplitterDistance.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine("opt\tcolsSlots\t" + ColumnWidths(slotList));
             sb.AppendLine("opt\tcolsList\t" + ColumnWidths(list));
             sb.AppendLine(L.T("# 定時執行：sch 啟用 格 種類 時間 星期 日期時間 間隔秒數 時段開始 時段結束",

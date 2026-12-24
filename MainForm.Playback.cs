@@ -21,6 +21,7 @@ namespace MacroRecorder
 
         void StartPlayback(MacroSlot slot)
         {
+            CommitPendingEdit();     // 數字欄位剛打完就按「播放」
             StartPlayback(slot, PlayRange.All, null);
         }
 
@@ -188,7 +189,7 @@ namespace MacroRecorder
                 }
                 if (r == null) r = new PlayResult();
                 // 先記下來：程式在播放中被關掉時，UI 執行緒卡在等播放執行緒結束，下面的 Ui(...) 不會執行，要由 OnFormClosing 補存
-                if (keepCounters && r.CounterValues.Count > 0) { pendingCounterSlot = slot; pendingCounterValues = r.CounterValues; }
+                if (keepCounters && r.CounterValues.Count > 0) pendingCounters = new PendingCounters(slot, r.CounterValues);
                 Ui(delegate
                 {
                     SavePendingCounters();   // 計數跨次累積：不管正常結束、停止或出錯都存起來
@@ -199,17 +200,22 @@ namespace MacroRecorder
             playThread.Start();
         }
 
-        MacroSlot pendingCounterSlot;
-        List<KeyValuePair<string, long>> pendingCounterValues;
+        // 格子和數值放在同一個物件裡一次換掉：播放執行緒寫、UI 執行緒讀，不會只看到一半
+        class PendingCounters
+        {
+            public readonly MacroSlot Slot;
+            public readonly List<KeyValuePair<string, long>> Values;
+            public PendingCounters(MacroSlot slot, List<KeyValuePair<string, long>> values) { Slot = slot; Values = values; }
+        }
+        PendingCounters pendingCounters;
 
         // 把播放結束時的計數存起來（只存一次）
         void SavePendingCounters()
         {
-            MacroSlot slot = pendingCounterSlot;
-            List<KeyValuePair<string, long>> values = pendingCounterValues;
-            pendingCounterSlot = null;
-            pendingCounterValues = null;
-            if (slot == null || values == null) return;
+            PendingCounters p = Interlocked.Exchange(ref pendingCounters, null);
+            if (p == null) return;
+            MacroSlot slot = p.Slot;
+            List<KeyValuePair<string, long>> values = p.Values;
             string err = slot.SaveCounters(values);
             if (err != "")
                 playLog.Write(L.T("計數存檔失敗（這次的計數只保留到程式關閉）：", "Could not save the counters (they are kept only until the program closes): ") + err);

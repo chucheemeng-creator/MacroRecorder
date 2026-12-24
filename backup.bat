@@ -70,9 +70,10 @@ call :ShowSummary
 call :RunBackup
 
 :Finish
+set "MR_ERR=%errorlevel%"
 echo ========================================
 pause
-exit /b %errorlevel%
+exit /b %MR_ERR%
 
 
 :: ==========================================================
@@ -118,7 +119,12 @@ exit /b 0
 :AskNote
 set "NOTE="
 set /p "NOTE=備註 (可留空,直接按 Enter): "
-if defined NOTE set "NOTE=%NOTE: =_%"
+:: 這些字元會讓後面的指令解讀錯誤
+if not defined NOTE exit /b 0
+set "NOTE=%NOTE: =_%"
+set "NOTE=%NOTE:&=_%"
+set "NOTE=%NOTE:(=_%"
+set "NOTE=%NOTE:)=_%"
 exit /b 0
 
 

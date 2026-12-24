@@ -22,6 +22,7 @@ namespace MacroRecorder
         void SaveFile(bool saveAs)
         {
             if (recording || playing || cur.IsEmpty) return;
+            CommitPendingEdit();
             string path = cur.File;
             if (saveAs || path == "")
             {
