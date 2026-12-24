@@ -2113,7 +2113,7 @@ namespace MacroRecorderTests
                 int k2 = ListSearch.Pick(hits, 1, true, true, out wr);
                 int k3 = ListSearch.Pick(hits, 7, true, false, out wr);
                 bool w3 = wr;
-                int k4 = ListSearch.Pick(hits, 1, false, false, out b2Wr);
+                int k4 = ListSearch.Pick(hits, 1, false, false, out wr);
                 bool w4 = wr;
                 int k5 = ListSearch.Pick(hits, -1, true, true, out wr);
                 bool w5 = wr;
