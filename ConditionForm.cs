@@ -158,7 +158,7 @@ namespace MacroRecorder
             condControls.Add(AddRow(L.T("顏色（#RRGGBB）", "Color (#RRGGBB)"), colorPanel));
             condControls.Add(colorPanel);
 
-            numTol = MainForm.NewNumber(0, 255, editing && source.IsColorCheck && !source.IsImage ? source.Scan : 16, 0, 1);
+            numTol = MainForm.NewNumber(0, 255, editing && source.IsColorCheck && !source.IsImage && !source.IsCounterCheck ? source.Scan : 16, 0, 1);
             condControls.Add(AddRow(L.T("容差（0 = 完全相同；遊戲畫面建議 10～30）", "Tolerance (0 = exact; 10–30 is good for games)"), numTol));
             condControls.Add(numTol);
             for (int i = before; i < table.Controls.Count; i++) colorControls.Add(table.Controls[i]);

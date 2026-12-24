@@ -125,6 +125,9 @@ set "NOTE=%NOTE: =_%"
 set "NOTE=%NOTE:&=_%"
 set "NOTE=%NOTE:(=_%"
 set "NOTE=%NOTE:)=_%"
+set "NOTE=%NOTE:|=_%"
+set "NOTE=%NOTE:/=_%"
+set "NOTE=%NOTE:\=_%"
 exit /b 0
 
 
@@ -151,10 +154,16 @@ exit /b 0
 :: ---------- 組合排除參數 ----------
 :BuildExcludeArgs
 for %%D in (%EXCLUDE_DIRS%)  do call :AddExclude -xr %%D
-:: 不能用 for 迴圈：cmd 會先把 *.zip 展開成目前資料夾裡的檔名，子資料夾裡的壓縮檔就排除不到
-call :AddExclude -xr *.zip
-call :AddExclude -xr *.7z
-exit /b 0
+:: 不能直接 for %%F in (*.zip)：cmd 會先展開成目前資料夾裡的檔名，子資料夾裡的壓縮檔就排除不到
+:: 所以用 for /f 一個一個切下來（它不展開萬用字元）
+set "REST=%EXCLUDE_FILES%"
+:NextExclude
+if not defined REST exit /b 0
+for /f "tokens=1*" %%A in ("%REST%") do (
+    call :AddExclude -xr %%A
+    set "REST=%%B"
+)
+goto :NextExclude
 
 :AddExclude
 set "EXCLUDE_ARGS=%EXCLUDE_ARGS% %1!%2"

@@ -1474,6 +1474,29 @@ namespace MacroRecorderTests
                 Check("暫停：啟動前就按的暫停有效", smid == "" && sres != null && h.Typed() == "z", smid);
             }
 
+            // 解鎖倒數中按暫停：馬上停下來，使用者暫停的時間不能算進鎖定時間
+            {
+                h = new FakeHost();
+                h.Lock = n => n < 4 ? "螢幕鎖定" : "";
+                List<MacroEvent> lkEv = new List<MacroEvent> { Type("z") };
+                FlowInfo lkFlow; MacroFlow.Analyze(lkEv, out lkFlow);
+                PlayJob lkJob = new PlayJob(); lkJob.Label = "#T"; lkJob.Macro = lkEv.ToArray(); lkJob.Flow = lkFlow; lkJob.Windows = new Dictionary<int, WindowRef>();
+                lkJob.LockPause = true; lkJob.LockPollMs = 10; lkJob.ResumeDelayMs = 3000; lkJob.PauseResumeMs = 50;
+                Player lkPlayer = new Player(h);
+                PlayResult lkRes = null;
+                Thread lkThread = new Thread(delegate() { lkRes = lkPlayer.Run(lkJob); });
+                lkThread.Start();
+                Thread.Sleep(300);
+                lkPlayer.TogglePause();
+                Thread.Sleep(1600);
+                bool lkStopped = h.PausedAt.Count == 1;
+                lkPlayer.TogglePause();
+                lkThread.Join(6000);
+                string lkLog = string.Join(" | ", h.LogLines.ToArray());
+                string lkUnlocked = L.Fmt("已解鎖，暫停了 {0}，繼續播放", "Unlocked after {0}; playback continues", PlayNotice.Duration(TimeSpan.Zero));
+                Check("解鎖倒數中暫停：馬上停下，鎖定時間不含暫停時間", lkStopped && lkRes != null && h.Typed() == "z" && lkLog.Contains(lkUnlocked), lkLog);
+            }
+
             // 文字模式：白底黑字（中間沒有其他亮度），門檻要在兩群中間，空白畫面不能算找到
             {
                 ImageTemplate bw = new ImageTemplate(); bw.W = 20; bw.H = 10; bw.Px = new int[200];
@@ -1873,6 +1896,10 @@ namespace MacroRecorderTests
                 b2Cs2.Load(Path.Combine(b2Cdir, "c.mcr"));
                 List<KeyValuePair<string, long>> b2Got = b2Cs2.LoadCounters();
                 Check("計數：存檔前累積的寫進檔案，# 開頭的名稱讀得回來", b2Got.Count == 1 && b2Got[0].Key == "#獎" && b2Got[0].Value == 3);
+                b2Cs2.SaveCounters(b2Got);
+                b2Cs2.Save(Path.Combine(b2Cdir, "other.mcr"));
+                Check("計數：另存新檔不帶走原本檔案的計數", b2Cs2.LoadCounters().Count == 0);
+                b2Cs2.Load(Path.Combine(b2Cdir, "c.mcr"));
                 File.WriteAllText(b2Cs2.CountersPath() + ".tmp", "x\t9\r\n");
                 b2Cs2.ResetCounters();
                 Check("計數：歸零連暫存檔一起刪", b2Cs2.LoadCounters().Count == 0 && !File.Exists(b2Cs2.CountersPath() + ".tmp"));

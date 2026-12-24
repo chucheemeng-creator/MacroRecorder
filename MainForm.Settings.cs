@@ -321,7 +321,9 @@ namespace MacroRecorder
             stop.Enabled = recording || playing || autoRunTimer != null;
             m.Items.Add(stop);
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add(new ToolStripMenuItem(L.T("結束", "Exit"), null, delegate { ExitApp(); }));
+            ToolStripMenuItem exit = new ToolStripMenuItem(L.T("結束", "Exit"), null, delegate { ExitApp(); });
+            exit.Enabled = modalDepth == 0;      // 有對話框開著時先處理完
+            m.Items.Add(exit);
             e.Cancel = false;
         }
 
@@ -552,8 +554,11 @@ namespace MacroRecorder
         // 存檔、換掉或清空這一格之後：舊的自動備份立刻刪掉，不然當機還原會用舊版蓋掉新版
         void ClearRecovery(MacroSlot s)
         {
-            lock (lastAutosave) lastAutosave.Remove(s.Number);
-            Recovery.Delete(recoveryDir, s.Number);
+            lock (lastAutosave)
+            {
+                lastAutosave.Remove(s.Number);
+                Recovery.Delete(recoveryDir, s.Number);
+            }
         }
 
         internal void EmergencyAutosave()

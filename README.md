@@ -5,7 +5,7 @@ A keyboard and mouse macro recorder / player for Windows (WinForms). The UI is a
 
 下載（免編譯）/ Download (no build needed)：到 GitHub 的 Releases 頁面下載 `MacroRecorder_v*.zip`
 
-目前版本 / Current version: **v4.88**（完整更新紀錄在 [`Program.cs`](Program.cs) 檔頭 / the full changelog is at the top of `Program.cs`）
+目前版本 / Current version: **v4.89**（完整更新紀錄在 [`Program.cs`](Program.cs) 檔頭 / the full changelog is at the top of `Program.cs`）
 
 ## 功能
 

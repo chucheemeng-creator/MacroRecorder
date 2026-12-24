@@ -1157,7 +1157,7 @@ namespace MacroRecorder
                 double due = dur * (i + 1) / path.Count + (pausedMs - glideP0);
                 if (i < path.Count - 1 && !WaitUntil(gs, due)) break;
             }
-            return (int)gs.ElapsedMilliseconds;
+            return (int)Math.Max(0, gs.ElapsedMilliseconds - (pausedMs - glideP0));      // 不含暫停的時間
         }
 
         // 在半徑 r 像素的圓裡平均取一點（四捨五入後超出半徑就重取，保證不會超過設定）
@@ -2352,34 +2352,43 @@ namespace MacroRecorder
             Log(At() + "  " + L.Fmt("{0}，暫停播放，解鎖後繼續", "{0}; playback paused until it is unlocked", Cap(why)));
             while (true)
             {
-                host.Status(L.Fmt("{0}：{1}，暫停中，解鎖後繼續…", "{0}: {1}; paused, continues after unlocking…", playLabel, why));
-                while (!stopRequested && Blocked()) Thread.Sleep(lockPollMs);
-                if (stopRequested) return false;
-
-                // 解鎖了：先放開播放中按著的鍵，倒數之後再繼續（中途又鎖定就回去等）
-                if (pressedRef != null) ReleaseAll(pressedRef);
-                if (resumeMs > 0)
-                    host.Warn(L.Fmt("已解鎖：{0} 秒後繼續播放 {1}（按 {2} 停止）", "Unlocked: {1} continues in {0} s ({2} to stop)",
-                        (resumeMs + 999) / 1000, playLabel, stopKeyText));
-                Stopwatch cd = Stopwatch.StartNew();
-                bool again = false;
-                while (!stopRequested && cd.ElapsedMilliseconds < resumeMs)
+                while (true)
                 {
-                    if (Blocked()) { again = true; break; }
-                    long left = (resumeMs - cd.ElapsedMilliseconds + 999) / 1000;
-                    host.Status(L.Fmt("{0}：已解鎖，{1} 秒後繼續播放（按 {2} 停止）", "{0}: unlocked, continuing in {1} s ({2} to stop)", playLabel, left, stopKeyText));
-                    Thread.Sleep(Math.Min(lockPollMs, 200));
+                    host.Status(L.Fmt("{0}：{1}，暫停中，解鎖後繼續…", "{0}: {1}; paused, continues after unlocking…", playLabel, why));
+                    while (!stopRequested && Blocked()) Thread.Sleep(lockPollMs);
+                    if (stopRequested) return false;
+
+                    // 解鎖了：先放開播放中按著的鍵，倒數之後再繼續（中途又鎖定就回去等）
+                    if (pressedRef != null) ReleaseAll(pressedRef);
+                    if (resumeMs > 0)
+                        host.Warn(L.Fmt("已解鎖：{0} 秒後繼續播放 {1}（按 {2} 停止）", "Unlocked: {1} continues in {0} s ({2} to stop)",
+                            (resumeMs + 999) / 1000, playLabel, stopKeyText));
+                    Stopwatch cd = Stopwatch.StartNew();
+                    bool again = false;
+                    while (!stopRequested && !pauseRequested && cd.ElapsedMilliseconds < resumeMs)
+                    {
+                        if (Blocked()) { again = true; break; }
+                        long left = (resumeMs - cd.ElapsedMilliseconds + 999) / 1000;
+                        host.Status(L.Fmt("{0}：已解鎖，{1} 秒後繼續播放（按 {2} 停止）", "{0}: unlocked, continuing in {1} s ({2} to stop)", playLabel, left, stopKeyText));
+                        Thread.Sleep(Math.Min(lockPollMs, 200));
+                    }
+                    if (stopRequested) return false;
+                    if (!again) break;
                 }
-                if (stopRequested) return false;
-                if (!again) break;
+                // 鎖定的時間在這裡結算：之後使用者暫停的時間由 UserPause 自己算，不能算兩次
+                lockPauses++;
+                lockPausedMs += ps.Elapsed.TotalMilliseconds;
+                pausedMs += ps.Elapsed.TotalMilliseconds;
+                Log(At() + "  " + L.Fmt("已解鎖，暫停了 {0}，繼續播放", "Unlocked after {0}; playback continues",
+                    PlayNotice.Duration(ps.Elapsed)));
+
+                if (!pauseRequested) break;
+                if (!UserPause()) return false;     // 解鎖倒數中按了暫停
+                if (!Blocked()) break;
+                try { why = host.InputBlocked(); } catch { }      // 暫停期間又鎖定了：回去等
+                ps = Stopwatch.StartNew();
             }
-            if (pauseRequested && !UserPause()) return false;     // 解鎖倒數中按了暫停
             PressHeldAgain(held);
-            lockPauses++;
-            lockPausedMs += ps.Elapsed.TotalMilliseconds;
-            pausedMs += ps.Elapsed.TotalMilliseconds;
-            Log(At() + "  " + L.Fmt("已解鎖，暫停了 {0}，繼續播放", "Unlocked after {0}; playback continues",
-                PlayNotice.Duration(ps.Elapsed)));
             return true;
         }
 

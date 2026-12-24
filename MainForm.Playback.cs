@@ -21,7 +21,6 @@ namespace MacroRecorder
 
         void StartPlayback(MacroSlot slot)
         {
-            CommitPendingEdit();     // 數字欄位剛打完就按「播放」
             StartPlayback(slot, PlayRange.All, null);
         }
 
@@ -34,6 +33,7 @@ namespace MacroRecorder
         // stepping：單步執行（第一個動作之前就停下來）
         void StartPlayback(MacroSlot slot, PlayRange range, IList<int> rows, bool stepping)
         {
+            CommitPendingEdit();     // 數字欄位剛打完就按「播放」（所有播放入口都走這裡）
             if (recording || playing) return;
             CancelAutoRun(null);
             if (slot.IsEmpty)

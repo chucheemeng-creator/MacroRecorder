@@ -155,10 +155,13 @@ namespace MacroRecorder
                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
 
             // 太多時用可以捲動的視窗，全部看得到（不能只列前幾個）
+            using (Font font = L.UiFont())
             using (Form f = new Form())
             {
                 f.Text = L.T("按鍵精靈", "Macro Recorder");
-                f.Font = L.UiFont();
+                f.AutoScaleMode = AutoScaleMode.Dpi;
+                f.AutoScaleDimensions = new SizeF(96F, 96F);
+                f.Font = font;
                 f.StartPosition = FormStartPosition.CenterScreen;
                 f.MinimizeBox = false;
                 f.ClientSize = new Size(640, 420);
@@ -174,11 +177,15 @@ namespace MacroRecorder
                 Label top = new Label();
                 top.Text = head;
                 top.Dock = DockStyle.Top;
-                top.Height = 48;
+                top.AutoSize = true;      // 高度跟著文字（換行、螢幕縮放）
+                top.MaximumSize = new Size(640, 0);
+                top.Padding = new Padding(6);
                 Label bottom = new Label();
                 bottom.Text = tail;
                 bottom.Dock = DockStyle.Bottom;
-                bottom.Height = 48;
+                bottom.AutoSize = true;      // 高度跟著文字（換行、螢幕縮放）
+                bottom.MaximumSize = new Size(640, 0);
+                bottom.Padding = new Padding(6);
 
                 Button yes = new Button();
                 yes.Text = L.T("載入", "Load");

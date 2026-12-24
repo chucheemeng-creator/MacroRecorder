@@ -288,6 +288,8 @@ namespace MacroRecorder
         {
             AppPaths.WriteAllTextSafe(path, ToText());
             bool first = File == "";
+            // 另存成別的檔名：記憶體裡的計數是原本那個檔的，不帶過去
+            if (!first && !string.Equals(File, path, StringComparison.OrdinalIgnoreCase)) MemCounters = null;
             File = path;
             MissingFile = "";
             Dirty = false;

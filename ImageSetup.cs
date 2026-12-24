@@ -837,8 +837,9 @@ namespace MacroRecorder
             int bx, by;
             // 大範圍配大圖片可能要掃很久：最多 5 秒，不要讓視窗一直沒回應
             Stopwatch limit = Stopwatch.StartNew();
-            pct = ImageSearch.BestMatch(px, area.Width, area.Height, t, tol, bg, () => limit.ElapsedMilliseconds > 5000, out bx, out by);
-            return (limit.ElapsedMilliseconds > 5000 ? L.T("（只掃了一部分）", "(partial scan) ") : "") + L.Fmt("沒找到；最接近 ({0}, {1})，相似度 {2}%（設定要 {3}%）", "not found; closest ({0}, {1}), {2}% similar ({3}% required)",
+            bool partial = false;
+            pct = ImageSearch.BestMatch(px, area.Width, area.Height, t, tol, bg, () => partial = limit.ElapsedMilliseconds > 5000, out bx, out by);
+            return (partial ? L.T("（只掃了一部分）", "(partial scan) ") : "") + L.Fmt("沒找到；最接近 ({0}, {1})，相似度 {2}%（設定要 {3}%）", "not found; closest ({0}, {1}), {2}% similar ({3}% required)",
                 area.X + bx + t.W / 2, area.Y + by + t.H / 2, pct, Similarity);
         }
 

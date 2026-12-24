@@ -345,7 +345,15 @@ namespace MacroRecorder
             IntPtr f = FocusWindow(h);
             lock (lastFocus)
             {
-                if (f != IntPtr.Zero) { lastFocus[h] = f; return f; }
+                if (f != IntPtr.Zero)
+                {
+                    // 常駐很多天：偶爾清掉已經關閉的視窗
+                    if (lastFocus.Count > 256)
+                        foreach (IntPtr old in new List<IntPtr>(lastFocus.Keys))
+                            if (!Native.IsWindow(old)) lastFocus.Remove(old);
+                    lastFocus[h] = f;
+                    return f;
+                }
                 // 視窗不在前景時問不到焦點：用上次看到的那個控制項（還原輸入法時常常是這種情況）
                 if (lastFocus.TryGetValue(h, out f) && Native.IsWindow(f) && Native.GetAncestor(f, Native.GA_ROOT) == h) return f;
             }
