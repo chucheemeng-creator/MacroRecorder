@@ -1479,15 +1479,15 @@ namespace MacroRecorderTests
                 ImageTemplate bw = new ImageTemplate(); bw.W = 20; bw.H = 10; bw.Px = new int[200];
                 for (int i = 0; i < 200; i++) bw.Px[i] = (i % 20 >= 5 && i % 20 < 10) ? 0 : 0xFFFFFF;
                 int bwThr = ImageTemplate.AutoThreshold(bw);
-                int[] white = new int[100 * 50];
-                for (int i = 0; i < white.Length; i++) white[i] = ImageTemplate.TextWhite;
+                int[] blank = new int[100 * 50];
+                for (int i = 0; i < blank.Length; i++) blank[i] = ImageTemplate.TextWhite;
                 int wx, wy;
                 Check("文字模式：白底黑字的門檻在中間，空白畫面找不到", bwThr > 100 && bwThr < 160
-                    && !ImageSearch.Find(white, 100, 50, bw.TextVersion(bwThr), 0, 90, out wx, out wy), bwThr.ToString());
+                    && !ImageSearch.Find(blank, 100, 50, bw.TextVersion(bwThr), 0, 90, out wx, out wy), bwThr.ToString());
                 ImageTemplate none = new ImageTemplate(); none.W = 4; none.H = 4; none.Px = new int[16];
                 for (int i = 0; i < 16; i++) none.Px[i] = -1;
-                Check("文字模式：整張都是不比的樣本視為找不到", !ImageSearch.Find(white, 100, 50, none, 0, 90, out wx, out wy)
-                    && ImageSearch.SimilarityAt(white, 100, none, 0, false, 0, 0) == 0);
+                Check("文字模式：整張都是不比的樣本視為找不到", !ImageSearch.Find(blank, 100, 50, none, 0, 90, out wx, out wy)
+                    && ImageSearch.SimilarityAt(blank, 100, none, 0, false, 0, 0) == 0);
             }
 
             // 找圖前移開滑鼠：游標在搜尋範圍裡才移；移到離範圍最遠的角落，再點圖片
@@ -1844,13 +1844,13 @@ namespace MacroRecorderTests
             string stored = AppPaths.ToStored(inside);
             Check("磁碟根目錄保留結尾的 \\", AppPaths.TrimBase("F:\\") == "F:\\" && AppPaths.TrimBase("C:\\app\\") == "C:\\app");
             {
-                MacroSlot[] ws = Slots();
-                for (int i = 0; i < 2; i++) { WindowRef w = new WindowRef(); w.Id = i; w.Process = "p" + i; ws[0].Windows.Add(w); }
-                MacroEvent wc = Click(EventType.LeftDown, 1, 1); wc.Win = 0;
-                ws[0].Events.Add(wc);
-                PlayPlan wp;
-                string werr = PlayBuilder.Build(ws, 1, PlayRange.All, null, out wp);
-                Check("播放只帶實際用到的視窗，而且是複本", werr == "" && wp.Windows.Count == 1 && wp.Windows.ContainsKey(0) && wp.Windows[0] != ws[0].Windows[0], werr);
+                MacroSlot[] useSlots = Slots();
+                for (int i = 0; i < 2; i++) { WindowRef useWin = new WindowRef(); useWin.Id = i; useWin.Process = "p" + i; useSlots[0].Windows.Add(useWin); }
+                MacroEvent useClick = Click(EventType.LeftDown, 1, 1); useClick.Win = 0;
+                useSlots[0].Events.Add(useClick);
+                PlayPlan usePlan;
+                string useErr = PlayBuilder.Build(useSlots, 1, PlayRange.All, null, out usePlan);
+                Check("播放只帶實際用到的視窗，而且是複本", useErr == "" && usePlan.Windows.Count == 1 && usePlan.Windows.ContainsKey(0) && usePlan.Windows[0] != useSlots[0].Windows[0], useErr);
             }
             Check("程式資料夾裡的巨集記相對路徑", stored == Path.Combine("Macros", "f.mcr") && AppPaths.FromStored(stored) == inside, stored);
             string outside = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "x.mcr"));
