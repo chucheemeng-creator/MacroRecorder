@@ -1855,45 +1855,45 @@ namespace MacroRecorderTests
                 Check("播放只帶實際用到的視窗，而且是複本", useErr == "" && usePlan.Windows.Count == 1 && usePlan.Windows.ContainsKey(0) && usePlan.Windows[0] != useSlots[0].Windows[0], useErr);
             }
             {
-                string up = Path.GetTempFileName();
-                File.WriteAllText(up, "a\tb\r\n1\t2\r\n", Encoding.Unicode);
-                DataFile ud;
-                using (FileStream held = new FileStream(up, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
-                    ud = DataFile.Load(up, true);
-                Check("資料：UTF-16 的檔案、別的程式開著時也讀得到", ud.Rows.Count == 1 && ud.NamesText().Contains("a"), ud.Rows.Count + " " + ud.NamesText());
-                File.Delete(up);
+                string b2Up = Path.GetTempFileName();
+                File.WriteAllText(b2Up, "a\tb\r\n1\t2\r\n", Encoding.Unicode);
+                DataFile b2Ud;
+                using (FileStream b2Held = new FileStream(b2Up, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                    b2Ud = DataFile.Load(b2Up, true);
+                Check("資料：UTF-16 的檔案、別的程式開著時也讀得到", b2Ud.Rows.Count == 1 && b2Ud.NamesText().Contains("a"), b2Ud.Rows.Count + " " + b2Ud.NamesText());
+                File.Delete(b2Up);
 
-                string cdir = Path.Combine(Path.GetTempPath(), "mr_cnt_" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(cdir);
-                MacroSlot cs1 = new MacroSlot();
-                cs1.Events.Add(Type("a"));
-                cs1.SaveCounters(new List<KeyValuePair<string, long>> { new KeyValuePair<string, long>("#獎", 3) });
-                cs1.Save(Path.Combine(cdir, "c.mcr"));
-                MacroSlot cs2 = new MacroSlot();
-                cs2.Load(Path.Combine(cdir, "c.mcr"));
-                List<KeyValuePair<string, long>> got = cs2.LoadCounters();
-                Check("計數：存檔前累積的寫進檔案，# 開頭的名稱讀得回來", got.Count == 1 && got[0].Key == "#獎" && got[0].Value == 3);
-                File.WriteAllText(cs2.CountersPath() + ".tmp", "x\t9\r\n");
-                cs2.ResetCounters();
-                Check("計數：歸零連暫存檔一起刪", cs2.LoadCounters().Count == 0 && !File.Exists(cs2.CountersPath() + ".tmp"));
-                Directory.Delete(cdir, true);
+                string b2Cdir = Path.Combine(Path.GetTempPath(), "mr_cnt_" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(b2Cdir);
+                MacroSlot b2Cs1 = new MacroSlot();
+                b2Cs1.Events.Add(Type("a"));
+                b2Cs1.SaveCounters(new List<KeyValuePair<string, long>> { new KeyValuePair<string, long>("#獎", 3) });
+                b2Cs1.Save(Path.Combine(b2Cdir, "c.mcr"));
+                MacroSlot b2Cs2 = new MacroSlot();
+                b2Cs2.Load(Path.Combine(b2Cdir, "c.mcr"));
+                List<KeyValuePair<string, long>> b2Got = b2Cs2.LoadCounters();
+                Check("計數：存檔前累積的寫進檔案，# 開頭的名稱讀得回來", b2Got.Count == 1 && b2Got[0].Key == "#獎" && b2Got[0].Value == 3);
+                File.WriteAllText(b2Cs2.CountersPath() + ".tmp", "x\t9\r\n");
+                b2Cs2.ResetCounters();
+                Check("計數：歸零連暫存檔一起刪", b2Cs2.LoadCounters().Count == 0 && !File.Exists(b2Cs2.CountersPath() + ".tmp"));
+                Directory.Delete(b2Cdir, true);
 
-                MacroSlot[] mw = Slots();
-                MacroEvent lost = Click(EventType.LeftDown, 1, 1); lost.Win = 7;
-                mw[1].Events.Add(lost);
-                mw[0].Events.Add(Call(2));
-                PlayPlan lp;
-                Check("呼叫巨集：視窗資料遺失時不偷偷改用螢幕座標", PlayBuilder.Build(mw, 1, PlayRange.All, null, out lp) != "");
+                MacroSlot[] b2Mw = Slots();
+                MacroEvent b2Lost = Click(EventType.LeftDown, 1, 1); b2Lost.Win = 7;
+                b2Mw[1].Events.Add(b2Lost);
+                b2Mw[0].Events.Add(Call(2));
+                PlayPlan b2Lp;
+                Check("呼叫巨集：視窗資料遺失時不偷偷改用螢幕座標", PlayBuilder.Build(b2Mw, 1, PlayRange.All, null, out b2Lp) != "");
 
-                MacroSlot[] ei = Slots();
-                ei[0].Events.AddRange(new MacroEvent[] { Cond(EventType.If), Off(Cond(EventType.If)), Ev(EventType.Else), Off(Ev(EventType.EndIf)), Ev(EventType.EndIf) });
-                Check("停用「如果」但留著「否則」要擋下來", PlayBuilder.Build(ei, 1, PlayRange.All, null, out lp) != "");
+                MacroSlot[] b2Ei = Slots();
+                b2Ei[0].Events.AddRange(new MacroEvent[] { Cond(EventType.If), Off(Cond(EventType.If)), Ev(EventType.Else), Off(Ev(EventType.EndIf)), Ev(EventType.EndIf) });
+                Check("停用「如果」但留著「否則」要擋下來", PlayBuilder.Build(b2Ei, 1, PlayRange.All, null, out b2Lp) != "");
 
                 Check("英文單數：熱鍵裡的 1 不改、新增的名詞", L.Singular("Ctrl+1 records") == "Ctrl+1 records"
                     && L.Singular("1 breakpoints, 1 macro calls, 1 window ids") == "1 breakpoint, 1 macro call, 1 window id");
-                bool wr;
-                ListSearch.Pick(new List<int> { 2 }, -1, false, false, out wr);
-                Check("搜尋：沒有選取時往回找不算繞回", !wr);
+                bool b2Wr;
+                ListSearch.Pick(new List<int> { 2 }, -1, false, false, out b2Wr);
+                Check("搜尋：沒有選取時往回找不算繞回", !b2Wr);
             }
             Check("程式資料夾裡的巨集記相對路徑", stored == Path.Combine("Macros", "f.mcr") && AppPaths.FromStored(stored) == inside, stored);
             string outside = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "x.mcr"));
@@ -2113,7 +2113,7 @@ namespace MacroRecorderTests
                 int k2 = ListSearch.Pick(hits, 1, true, true, out wr);
                 int k3 = ListSearch.Pick(hits, 7, true, false, out wr);
                 bool w3 = wr;
-                int k4 = ListSearch.Pick(hits, 1, false, false, out wr);
+                int k4 = ListSearch.Pick(hits, 1, false, false, out b2Wr);
                 bool w4 = wr;
                 int k5 = ListSearch.Pick(hits, -1, true, true, out wr);
                 bool w5 = wr;
