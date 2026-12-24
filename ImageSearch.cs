@@ -90,7 +90,7 @@ namespace MacroRecorder
             for (int i = 0; i < 256; i++) sumAll += (long)i * hist[i];
             long wB = 0, sumB = 0;
             double best = -1;
-            int thr = 128;
+            int first = -1, last = -1;
             for (int i = 0; i < 255; i++)
             {
                 wB += hist[i];
@@ -100,8 +100,12 @@ namespace MacroRecorder
                 sumB += (long)i * hist[i];
                 double mB = (double)sumB / wB, mF = (double)(sumAll - sumB) / wF;
                 double between = (double)wB * wF * (mB - mF) * (mB - mF);
-                if (between > best) { best = between; thr = i + 1; }
+                // 字和背景之間沒有其他亮度時，最大值是一整段平的：取中間，不能取最左端
+                // （取最左端時，暗的那一群整片落在「邊緣不比」的範圍裡，樣本變成一片空白，到處都「找得到」）
+                if (between > best) { best = between; first = last = i; }
+                else if (between == best && i == last + 1) last = i;
             }
+            int thr = first < 0 ? 128 : (first + last) / 2 + 1;
             return Math.Max(1, Math.Min(254, thr));
         }
 
@@ -737,11 +741,14 @@ namespace MacroRecorder
             {
                 n = 0;
                 for (int i = 0; i < tp.Length; i++) { use[i] = tp[i] >= 0; if (use[i]) n++; }
-                if (n == 0)
-                {
-                    for (int i = 0; i < tp.Length; i++) use[i] = true;
-                    n = tp.Length;
-                }
+            }
+            if (n == 0)
+            {
+                // 整張都是「不比」：沒有東西可以比對，當作找不到（不能把 -1 當成純白拿去比）
+                SearchPlan none = new SearchPlan();
+                none.Off = new int[0]; none.Col = new int[0];
+                none.SampleOff = new int[0]; none.SampleCol = new int[0];
+                return none;
             }
 
             SearchPlan p = new SearchPlan();
@@ -862,6 +869,7 @@ namespace MacroRecorder
             int tw = t.W, th = t.H;
             if (tw <= 0 || th <= 0 || tw > hw || th > hh || hay.Length < hw * hh) return false;
             SearchPlan p = Plan(t, hw, similarity, ignoreBg);
+            if (p.Count == 0) return false;
             int sn = p.SampleCount;
             int[] sOff = p.SampleOff, sCol = p.SampleCol;
             // 先比的點是最有特色的幾個點：相似度設得低時，允許不合的點數也要跟著放寬（以前最多只允許 1/3，相似度低於 67% 時反而更嚴）
@@ -916,6 +924,7 @@ namespace MacroRecorder
         public static int SimilarityAt(int[] hay, int hw, ImageTemplate t, int tol, bool ignoreBg, int x, int y)
         {
             SearchPlan p = Plan(t, hw, 100, ignoreBg);
+            if (p.Count == 0) return 0;
             int m = Mismatch(hay, p, tol, y * hw + x, p.Count);
             return (int)Math.Floor(100.0 * (p.Count - m) / p.Count);
         }
@@ -931,6 +940,7 @@ namespace MacroRecorder
             bx = by = -1;
             if (hay == null || t == null || t.Px == null || t.W <= 0 || t.H <= 0 || t.W > hw || t.H > hh || hay.Length < hw * hh) return 0;
             SearchPlan p = Plan(t, hw, 100, ignoreBg);
+            if (p.Count == 0) { bx = 0; by = 0; return 0; }
             int best = p.Count;          // 最少對不上幾個
             for (int y = 0; y + t.H <= hh && best > 0; y++)
             {

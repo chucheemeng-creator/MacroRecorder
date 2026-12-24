@@ -801,6 +801,7 @@ namespace MacroRecorder
             try
             {
                 Clipboard.SetDataObject(sb.ToString(), true, 5, 100);
+                lastCopied = sb.ToString();
             }
             catch (Exception ex)
             {
@@ -819,6 +820,8 @@ namespace MacroRecorder
             DeleteSelected();
             SetStatus(L.Fmt("已剪下 {0} 個動作。", "Cut {0} actions.", n));
         }
+
+        string lastCopied = "";     // 本程式自己複製的內容：貼回來不用再確認「執行程式」
 
         void PasteEvents()
         {
@@ -855,6 +858,9 @@ namespace MacroRecorder
                 SetStatus(L.Fmt("剪貼簿的內容不是巨集動作（第 {0} 行：{1}）", "The clipboard does not contain macro actions (line {0}: {1})", lineNo, ex.Message));
                 return;
             }
+            List<string> progs = MacroSlot.ProgramTargetsOf(evs);
+            if (progs.Count > 0 && text != lastCopied && !ConfirmProgramTargets(L.T("剪貼簿", "Clipboard"), progs)) return;
+
             if (evs.Count == 0)
             {
                 SetStatus(L.T("剪貼簿裡沒有巨集動作。", "The clipboard has no macro actions."));
@@ -927,6 +933,7 @@ namespace MacroRecorder
             if (Ask(msg, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK)
                 return;
             cur.Clear();
+            ClearRecovery(cur);
             LoadSettingsToUi();
             list.SelectedIndices.Clear();
             SaveSlotConfig();

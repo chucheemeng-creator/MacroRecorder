@@ -484,11 +484,10 @@ namespace MacroRecorder
             ShowPosition();
         }
 
-        void ApplyPick(Native.POINT pt, IntPtr root)
+        void ApplyPick(Native.POINT pt, IntPtr root, int rgb)
         {
             screenX = pt.X;
             screenY = pt.Y;
-            int rgb = Native.GetScreenColor(pt.X, pt.Y);
             if (rgb >= 0) txtColor.Text = MacroEvent.ColorText(rgb);
 
             WinId = -1;

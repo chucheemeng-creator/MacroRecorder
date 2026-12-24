@@ -101,7 +101,9 @@ namespace MacroRecorderTests
         {
             CurX = x; CurY = y;
             Log.Add("M" + x + "," + y + ":" + Btn(flags) + (data != 0 ? ":" + data : ""));
+            if (OnMouse != null) OnMouse(Btn(flags));
         }
+        public Action<string> OnMouse;
         public void SendMouseButton(uint flags, int data)
         {
             Log.Add("B:" + Btn(flags) + (data != 0 ? ":" + data : ""));
@@ -437,6 +439,8 @@ namespace MacroRecorderTests
             MacroEvent runProg2 = Ev(EventType.RunProgram); runProg2.Text = "https://example.com";
             progSlot.Events.Add(Key(EventType.KeyDown, 65)); progSlot.Events.Add(runProg1); progSlot.Events.Add(runProg2);
             List<string> progList = progSlot.ProgramTargets();
+            progSlot.Events.Add(runProg1.Clone());      // 重複的只列一次
+            progList = progSlot.ProgramTargets();
             Check("執行程式清單", progList.Count == 2 && progList[0] == "calc.exe /x" && progList[1] == "https://example.com" && new MacroSlot().ProgramTargets().Count == 0, string.Join(";", progList.ToArray()));
 
             // 中鍵、側鍵、滾輪、水平滾輪
@@ -1433,6 +1437,59 @@ namespace MacroRecorderTests
             r = Run(h, new List<MacroEvent> { ci });
             Check("找圖點擊：只移過去", J(h.Log) == "M258,146:move", J(h.Log));
 
+            // 滑鼠鍵按著的瞬間按暫停：先放開滑鼠鍵，之後才停下來
+            {
+                h = new FakeHost();
+                h.Screen = withIcon;
+                List<MacroEvent> hev = new List<MacroEvent> { Img(EventType.ClickImage, icon, 0, 0, 0, 0), Type("z") };
+                FlowInfo hfl; MacroFlow.Analyze(hev, out hfl);
+                PlayJob hj = new PlayJob(); hj.Label = "#T"; hj.Macro = hev.ToArray(); hj.Flow = hfl; hj.Windows = new Dictionary<int, WindowRef>();
+                hj.PauseResumeMs = 50;
+                Player hp = new Player(h);
+                h.OnMouse = delegate(string btn) { if (btn == "LD") { h.OnMouse = null; hp.TogglePause(); } };
+                PlayResult hres = null;
+                Thread ht = new Thread(delegate() { hres = hp.Run(hj); });
+                ht.Start();
+                Thread.Sleep(400);
+                string hmid = J(h.Log) + "/" + h.Typed();
+                hp.TogglePause();
+                ht.Join(3000);
+                Check("暫停：點擊按住時按暫停，滑鼠鍵照樣放開", hres != null && hres.Error == "" && hmid == "M258,146:LD M258,146:LU/" && h.Typed() == "z", hmid);
+
+                // 播放執行緒還沒跑起來就按了暫停：不能被蓋掉
+                h = new FakeHost();
+                List<MacroEvent> sev = new List<MacroEvent> { Type("z") };
+                MacroFlow.Analyze(sev, out hfl);
+                PlayJob sj = new PlayJob(); sj.Label = "#T"; sj.Macro = sev.ToArray(); sj.Flow = hfl; sj.Windows = new Dictionary<int, WindowRef>();
+                sj.PauseResumeMs = 50;
+                Player sp = new Player(h);
+                sp.TogglePause();
+                PlayResult sres = null;
+                Thread st = new Thread(delegate() { sres = sp.Run(sj); });
+                st.Start();
+                Thread.Sleep(200);
+                string smid = h.Typed();
+                sp.TogglePause();
+                st.Join(3000);
+                Check("暫停：啟動前就按的暫停有效", smid == "" && sres != null && h.Typed() == "z", smid);
+            }
+
+            // 文字模式：白底黑字（中間沒有其他亮度），門檻要在兩群中間，空白畫面不能算找到
+            {
+                ImageTemplate bw = new ImageTemplate(); bw.W = 20; bw.H = 10; bw.Px = new int[200];
+                for (int i = 0; i < 200; i++) bw.Px[i] = (i % 20 >= 5 && i % 20 < 10) ? 0 : 0xFFFFFF;
+                int bwThr = ImageTemplate.AutoThreshold(bw);
+                int[] white = new int[100 * 50];
+                for (int i = 0; i < white.Length; i++) white[i] = ImageTemplate.TextWhite;
+                int wx, wy;
+                Check("文字模式：白底黑字的門檻在中間，空白畫面找不到", bwThr > 100 && bwThr < 160
+                    && !ImageSearch.Find(white, 100, 50, bw.TextVersion(bwThr), 0, 90, out wx, out wy), bwThr.ToString());
+                ImageTemplate none = new ImageTemplate(); none.W = 4; none.H = 4; none.Px = new int[16];
+                for (int i = 0; i < 16; i++) none.Px[i] = -1;
+                Check("文字模式：整張都是不比的樣本視為找不到", !ImageSearch.Find(white, 100, 50, none, 0, 90, out wx, out wy)
+                    && ImageSearch.SimilarityAt(white, 100, none, 0, false, 0, 0) == 0);
+            }
+
             // 找圖前移開滑鼠：游標在搜尋範圍裡才移；移到離範圍最遠的角落，再點圖片
             h = new FakeHost();
             h.Screen = withIcon;
@@ -1785,6 +1842,16 @@ namespace MacroRecorderTests
             // ---------- 可攜式路徑 ----------
             string inside = Path.Combine(Path.Combine(AppPaths.BaseDir, "Macros"), "f.mcr");
             string stored = AppPaths.ToStored(inside);
+            Check("磁碟根目錄保留結尾的 \\", AppPaths.TrimBase("F:\\") == "F:\\" && AppPaths.TrimBase("C:\\app\\") == "C:\\app");
+            {
+                MacroSlot[] ws = Slots();
+                for (int i = 0; i < 2; i++) { WindowRef w = new WindowRef(); w.Id = i; w.Process = "p" + i; ws[0].Windows.Add(w); }
+                MacroEvent wc = Click(EventType.LeftDown, 1, 1); wc.Win = 0;
+                ws[0].Events.Add(wc);
+                PlayPlan wp;
+                string werr = PlayBuilder.Build(ws, 1, PlayRange.All, null, out wp);
+                Check("播放只帶實際用到的視窗，而且是複本", werr == "" && wp.Windows.Count == 1 && wp.Windows.ContainsKey(0) && wp.Windows[0] != ws[0].Windows[0], werr);
+            }
             Check("程式資料夾裡的巨集記相對路徑", stored == Path.Combine("Macros", "f.mcr") && AppPaths.FromStored(stored) == inside, stored);
             string outside = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "x.mcr"));
             Check("程式資料夾外的巨集記完整路徑", AppPaths.ToStored(outside) == outside && AppPaths.FromStored(outside) == outside);

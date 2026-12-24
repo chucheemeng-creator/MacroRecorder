@@ -17,7 +17,7 @@ namespace MacroRecorder
 
     internal class PointPicker
     {
-        public delegate void PickedHandler(Native.POINT pt, IntPtr root);
+        public delegate void PickedHandler(Native.POINT pt, IntPtr root, int rgb);   // rgb：視窗還透明時讀到的顏色；沒讀顏色或讀不到 = -1
 
         readonly Form dialog;
         readonly bool withColor;
@@ -109,9 +109,10 @@ namespace MacroRecorder
 
             string text = L.Fmt("移到目標位置後按 Ctrl；Esc 取消\n螢幕 ({0}, {1})\n{2}", "Move to the target and press Ctrl; Esc cancels\nScreen ({0}, {1})\n{2}",
                 pt.X, pt.Y, Describe(root, pidNames));
+            int rgb = -1;
             if (withColor)
             {
-                int rgb = Native.GetScreenColor(pt.X, pt.Y);
+                rgb = Native.GetScreenColor(pt.X, pt.Y);
                 text += L.T("\n顏色 ", "\nColor ") + (rgb >= 0 ? MacroEvent.ColorText(rgb) : L.T("（讀不到）", "(unreadable)"));
                 tip.SetText(text);
                 tip.SetColor(rgb);
@@ -132,7 +133,7 @@ namespace MacroRecorder
             if (ctrl && !ctrlWasDown)
             {
                 Stop();
-                onPicked(pt, root);
+                onPicked(pt, root, rgb);
                 return;
             }
             ctrlWasDown = ctrl;

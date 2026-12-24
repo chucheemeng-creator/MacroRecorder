@@ -42,7 +42,7 @@ namespace MacroRecorder
             dim = new Bitmap(shot.Width, shot.Height, PixelFormat.Format32bppArgb);
             using (Graphics g = Graphics.FromImage(dim))
             {
-                g.DrawImageUnscaled(shot, 0, 0);
+                g.DrawImage(shot, 0, 0, shot.Width, shot.Height);      // 指定像素大小：DrawImageUnscaled 會按 DPI 縮放
                 using (SolidBrush b = new SolidBrush(Color.FromArgb(110, 0, 0, 0)))
                     g.FillRectangle(b, 0, 0, dim.Width, dim.Height);
             }
@@ -58,7 +58,7 @@ namespace MacroRecorder
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.DrawImageUnscaled(dim, 0, 0);
+            g.DrawImage(dim, 0, 0, dim.Width, dim.Height);
             if (sel.Width > 0 && sel.Height > 0)
             {
                 g.DrawImage(shot, sel, sel, GraphicsUnit.Pixel);

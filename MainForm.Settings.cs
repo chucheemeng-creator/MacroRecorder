@@ -127,7 +127,13 @@ namespace MacroRecorder
                     HideToTray();
                     return;
                 }
+            }
 
+            // 真的要結束：錄到一半的先收尾（補上視窗的程式名稱、標記未存檔），才不會漏掉、也不會把下面對話框的操作錄進去
+            if (recording) StopRecording();
+
+            if (e.CloseReason == CloseReason.UserClosing)
+            {
                 List<string> unsaved = new List<string>();
                 foreach (MacroSlot s in slots)
                     if (s.Dirty && !s.IsEmpty) unsaved.Add(s.Label());
@@ -158,6 +164,14 @@ namespace MacroRecorder
                 tray = null;
             }
             CancelAutoRun(null);
+            // 先卸載掛鉤再等播放執行緒：掛鉤在本執行緒上，下面的 Join 期間它送按鍵時 Windows 會等掛鉤回應，整個桌面卡住
+            if (uiTimer != null) uiTimer.Stop();
+            RemoveMouseHook();
+            if (kbHook != IntPtr.Zero)
+            {
+                Native.UnhookWindowsHookEx(kbHook);
+                kbHook = IntPtr.Zero;
+            }
             if (player != null) player.Stop();
             if (playThread != null && playThread.IsAlive && !playThread.Join(3000))
             {
@@ -166,12 +180,6 @@ namespace MacroRecorder
             }
             SavePendingCounters();      // 播放中結束程式：播放執行緒收尾後，來不及由 Ui(...) 存的計數在這裡存
             playLog.Close();
-            RemoveMouseHook();
-            if (kbHook != IntPtr.Zero)
-            {
-                Native.UnhookWindowsHookEx(kbHook);
-                kbHook = IntPtr.Zero;
-            }
             base.OnFormClosing(e);
         }
 
@@ -464,6 +472,13 @@ namespace MacroRecorder
             finally { modalDepth--; }
         }
 
+        DialogResult ShowModalDialog(Form dlg)
+        {
+            modalDepth++;
+            try { return dlg.ShowDialog(this); }
+            finally { modalDepth--; }
+        }
+
         DialogResult Ask(string text, MessageBoxButtons buttons, MessageBoxIcon icon)
         {
             modalDepth++;
@@ -516,6 +531,13 @@ namespace MacroRecorder
             string msg = L.T("上次存檔沒有完成，已從暫存檔救回：", "The last save did not finish; recovered from the temporary file: ") + string.Join(L.T("、", ", "), shortNames.ToArray());
             SetStatus(msg);
             ShowTip(8000, L.T("按鍵精靈", "Macro Recorder"), msg, ToolTipIcon.Warning, null);
+        }
+
+        // 存檔、換掉或清空這一格之後：舊的自動備份立刻刪掉，不然當機還原會用舊版蓋掉新版
+        void ClearRecovery(MacroSlot s)
+        {
+            lastAutosave.Remove(s.Number);
+            Recovery.Delete(recoveryDir, s.Number);
         }
 
         internal void EmergencyAutosave()

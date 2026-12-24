@@ -42,6 +42,7 @@ namespace MacroRecorder
             try
             {
                 cur.Save(path);
+                ClearRecovery(cur);
                 SaveSlotConfig();
                 UpdateUi();
                 SetStatus(L.Fmt("{0} 已存檔：{1}", "{0} saved: {1}", cur.Hotkey(), path));
@@ -94,12 +95,12 @@ namespace MacroRecorder
                     continue;
                 }
                 // 巨集裡有「執行程式」動作：先讓使用者看過要執行什麼，再決定要不要載入（別人給的巨集檔可以執行任何程式）
+                MacroSlot probe = new MacroSlot();
                 try
                 {
-                    MacroSlot probe = new MacroSlot();
                     probe.Load(files[i]);
                     List<string> progs = probe.ProgramTargets();
-                    if (progs.Count > 0 && !ConfirmProgramTargets(files[i], progs))
+                    if (progs.Count > 0 && !ConfirmProgramTargets(Path.GetFileName(files[i]), progs))
                     {
                         problems.Add(Path.GetFileName(files[i]) + L.T("：因為含有「執行程式」動作，你選擇不載入", ": not loaded because it contains Run program actions"));
                         continue;
@@ -112,7 +113,8 @@ namespace MacroRecorder
                 }
                 try
                 {
-                    targets[ti].Load(files[i]);
+                    targets[ti].Adopt(probe);
+                    ClearRecovery(targets[ti]);
                     loaded.Add(targets[ti].Hotkey() + " ← " + Path.GetFileName(files[i]));
                     ti++;
                 }
@@ -138,17 +140,68 @@ namespace MacroRecorder
             SetStatus(loaded.Count > 0 ? L.T("已載入：", "Loaded: ") + string.Join(L.T("、", ", "), loaded.ToArray()) : L.T("沒有載入任何檔案。", "No files were loaded."));
         }
 
-        // 載入含有「執行程式」動作的巨集前，列出它會執行什麼；傳回 true = 要載入
-        bool ConfirmProgramTargets(string file, List<string> progs)
+        // 載入、貼上含有「執行程式」動作的內容前，列出它會執行什麼；傳回 true = 要載入
+        bool ConfirmProgramTargets(string source, List<string> progs)
         {
-            const int Show = 8;
             List<string> shown = new List<string>();
-            for (int k = 0; k < progs.Count && k < Show; k++) shown.Add("  • " + progs[k]);
-            if (progs.Count > Show) shown.Add(L.Fmt("  …還有 {0} 個", "  …and {0} more", progs.Count - Show));
-            string msg = L.Fmt("「{0}」有 {1} 個「執行程式」動作，播放時會執行下面的程式、開啟檔案或網址：\n\n{2}\n\n別人給的巨集檔可以執行任何程式，請只載入你信任的檔案。\n要載入嗎？",
-                "\"{0}\" has {1} \"Run program\" actions. Playing it will run these programs or open these files or URLs:\n\n{2}\n\nA macro file from someone else can run any program. Only load files you trust.\nLoad it?",
-                Path.GetFileName(file), progs.Count, string.Join("\n", shown.ToArray()));
-            return Ask(msg, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+            foreach (string p in progs) shown.Add("  • " + p);
+            string head = L.Fmt("「{0}」的「執行程式」動作會執行下面的程式、開啟檔案或網址（共 {1} 個）：",
+                "The \"Run program\" actions in \"{0}\" run these programs or open these files or URLs ({1} in total):", source, progs.Count);
+            string tail = L.T("別人給的巨集可以執行任何程式，請只載入你信任的內容。\n要載入嗎？",
+                "A macro from someone else can run any program. Only load content you trust.\nLoad it?");
+            if (progs.Count <= 10)
+                return Ask(head + "\n\n" + string.Join("\n", shown.ToArray()) + "\n\n" + tail,
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes;
+
+            // 太多時用可以捲動的視窗，全部看得到（不能只列前幾個）
+            using (Form f = new Form())
+            {
+                f.Text = L.T("按鍵精靈", "Macro Recorder");
+                f.Font = L.UiFont();
+                f.StartPosition = FormStartPosition.CenterScreen;
+                f.MinimizeBox = false;
+                f.ClientSize = new Size(640, 420);
+
+                TextBox box = new TextBox();
+                box.Multiline = true;
+                box.ReadOnly = true;
+                box.WordWrap = false;
+                box.ScrollBars = ScrollBars.Both;
+                box.Dock = DockStyle.Fill;
+                box.Text = string.Join("\r\n", shown.ToArray());
+
+                Label top = new Label();
+                top.Text = head;
+                top.Dock = DockStyle.Top;
+                top.Height = 48;
+                Label bottom = new Label();
+                bottom.Text = tail;
+                bottom.Dock = DockStyle.Bottom;
+                bottom.Height = 48;
+
+                Button yes = new Button();
+                yes.Text = L.T("載入", "Load");
+                yes.DialogResult = DialogResult.Yes;
+                yes.AutoSize = true;
+                Button no = new Button();
+                no.Text = L.T("不要載入", "Do not load");
+                no.DialogResult = DialogResult.No;
+                no.AutoSize = true;
+                FlowLayoutPanel buttons = new FlowLayoutPanel();
+                buttons.Dock = DockStyle.Bottom;
+                buttons.FlowDirection = FlowDirection.RightToLeft;
+                buttons.AutoSize = true;
+                buttons.Controls.Add(no);
+                buttons.Controls.Add(yes);
+
+                f.Controls.Add(box);
+                f.Controls.Add(top);
+                f.Controls.Add(bottom);
+                f.Controls.Add(buttons);
+                f.CancelButton = no;
+                f.ActiveControl = no;
+                return ShowModalDialog(f) == DialogResult.Yes;
+            }
         }
     }
 }

@@ -48,7 +48,7 @@ set "LEVEL=9"
 set "EXCLUDE_DIRS=%ARCHIVE_DIR% log recovery"
 
 :: 要排除的檔案 (以空白分隔,可用萬用字元)
-set "EXCLUDE_FILES=*.zip *.7z *.ico"
+set "EXCLUDE_FILES=*.zip *.7z"
 
 :: 版本號從這個檔案裡的  const string Version = "x.y";  讀取
 :: (找不到時會請你手動輸入)
@@ -145,7 +145,9 @@ exit /b 0
 :: ---------- 組合排除參數 ----------
 :BuildExcludeArgs
 for %%D in (%EXCLUDE_DIRS%)  do call :AddExclude -xr %%D
-for %%F in (%EXCLUDE_FILES%) do call :AddExclude -x %%F
+:: 不能用 for 迴圈：cmd 會先把 *.zip 展開成目前資料夾裡的檔名，子資料夾裡的壓縮檔就排除不到
+call :AddExclude -xr *.zip
+call :AddExclude -xr *.7z
 exit /b 0
 
 :AddExclude

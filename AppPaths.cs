@@ -26,7 +26,23 @@ namespace MacroRecorder
             get
             {
                 string d = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
-                return d.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                return TrimBase(d);
+            }
+        }
+
+        // 去掉結尾的 \；磁碟根目錄要留著（"F:" 是「F 槽目前的資料夾」，不是 F:\）
+        public static string TrimBase(string d)
+        {
+            string t = d.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            return t.Length == 2 && t[1] == ':' ? t + Path.DirectorySeparatorChar : t;
+        }
+
+        // 接在路徑前面比對用：結尾一定有一個         public static string BasePrefix
+        {
+            get
+            {
+                string b = BaseDir;
+                return b[b.Length - 1] == Path.DirectorySeparatorChar ? b : b + Path.DirectorySeparatorChar;
             }
         }
 
@@ -231,7 +247,7 @@ namespace MacroRecorder
             try
             {
                 string full = Path.GetFullPath(path);
-                string prefix = BaseDir + Path.DirectorySeparatorChar;
+                string prefix = BasePrefix;
                 if (full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     return full.Substring(prefix.Length);
                 return full;
@@ -252,7 +268,7 @@ namespace MacroRecorder
                 if (!Path.IsPathRooted(stored)) return Path.Combine(BaseDir, stored);
                 if (FileExists(stored)) return stored;
                 string baseDir = BaseDir;
-                if (stored.Length > 2 && stored[1] == ':' && baseDir.Length > 2 && baseDir[1] == ':'
+                if (stored.Length > 2 && stored[1] == ':' && baseDir.Length >= 2 && baseDir[1] == ':'
                     && char.ToUpperInvariant(stored[0]) != char.ToUpperInvariant(baseDir[0]))
                 {
                     string other = baseDir.Substring(0, 2) + stored.Substring(2);

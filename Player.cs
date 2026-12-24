@@ -243,10 +243,8 @@ namespace MacroRecorder
             userPausedMs = 0;
             userPauses = 0;
             pausedMs = 0;
-            pauseRequested = false;
-            stepPending = job.StartStepping;
-            stepResume = false;
-            pauseWhy = 0;
+            // 不重設暫停狀態：剛啟動就按的暫停 / 單步要保留（每次播放都是新的 Player）
+            if (job.StartStepping) stepPending = true;
             useBreakpoints = job.UseBreakpoints;
             stepKeyText = job.StepKeyText;
             pauseResumeMs = Math.Max(0, job.PauseResumeMs);
@@ -1929,7 +1927,7 @@ namespace MacroRecorder
                 {
                     if (i > 0 && stopRequested) break;      // 雙擊的第一下之後按了停止：不要再點第二下
                     host.SendMouse(x, y, abs | down, 0);
-                    WaitUntil(Stopwatch.StartNew(), Jitter(50));        // 按住一下才放開，像真的點擊
+                    Hold(Jitter(50));        // 按住一下才放開，像真的點擊
                     host.SendMouse(x, y, abs | up, 0);
                     if (i + 1 < n) WaitUntil(Stopwatch.StartNew(), Jitter(80));
                 }
@@ -2348,6 +2346,7 @@ namespace MacroRecorder
                 if (stopRequested) return false;
                 if (!again) break;
             }
+            if (pauseRequested && !UserPause()) return false;     // 解鎖倒數中按了暫停
             PressHeldAgain(held);
             lockPauses++;
             lockPausedMs += ps.Elapsed.TotalMilliseconds;
@@ -2492,6 +2491,13 @@ namespace MacroRecorder
             if (!LockGate()) return false;
             target += pausedMs - p0;
             return true;
+        }
+
+        // 滑鼠鍵按著的短暫停留：只看停止，不處理暫停（這顆鍵沒有登記在「按著的鍵」裡，停在這裡暫停的話會一直按著）
+        void Hold(double ms)
+        {
+            Stopwatch sw = Stopwatch.StartNew();
+            while (!stopRequested && sw.Elapsed.TotalMilliseconds < ms) Thread.Sleep(2);
         }
 
         bool WaitUntil(Stopwatch sw, ref double target)

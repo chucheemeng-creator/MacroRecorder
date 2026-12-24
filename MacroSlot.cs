@@ -292,15 +292,45 @@ namespace MacroRecorder
         // 這個巨集裡所有「執行程式」動作要執行的程式 / 檔案 / 網址（載入別人給的巨集時提醒用）
         public List<string> ProgramTargets()
         {
+            return ProgramTargetsOf(Events);
+        }
+
+        // 重複的只列一次（停用的也列：之後可能被啟用）
+        public static List<string> ProgramTargetsOf(IEnumerable<MacroEvent> events)
+        {
             List<string> r = new List<string>();
-            foreach (MacroEvent e in Events)
+            foreach (MacroEvent e in events)
             {
                 if (e.Type != EventType.RunProgram) continue;
                 string f, a;
                 MacroEvent.SplitCommand(e.Text, out f, out a);
-                r.Add(a == "" ? f : f + " " + a);
+                string t = a == "" ? f : f + " " + a;
+                if (!r.Contains(t)) r.Add(t);
             }
             return r;
+        }
+
+        // 把另一格讀好的內容搬過來（開檔時：使用者確認過的就是這一份，不重讀檔案）
+        public void Adopt(MacroSlot p)
+        {
+            Events = p.Events;
+            Windows = p.Windows;
+            Loops = p.Loops;
+            Speed = p.Speed;
+            Gap = p.Gap;
+            FindWait = p.FindWait;
+            ImeAuto = p.ImeAuto;
+            RandomPct = p.RandomPct;
+            ClickJitter = p.ClickJitter;
+            HumanMove = p.HumanMove;
+            KeepCounters = p.KeepCounters;
+            BindForeground = p.BindForeground;
+            MoveAway = p.MoveAway;
+            MemCounters = null;
+            File = p.File;
+            MissingFile = "";
+            Dirty = false;
+            ClearHistory();
         }
 
         public void Load(string path)

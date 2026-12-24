@@ -343,13 +343,21 @@ namespace MacroRecorder
         static IntPtr ImeTarget(IntPtr h)
         {
             IntPtr f = FocusWindow(h);
-            return f != IntPtr.Zero ? f : h;
+            lock (lastFocus)
+            {
+                if (f != IntPtr.Zero) { lastFocus[h] = f; return f; }
+                // 視窗不在前景時問不到焦點：用上次看到的那個控制項（還原輸入法時常常是這種情況）
+                if (lastFocus.TryGetValue(h, out f) && Native.IsWindow(f) && Native.GetAncestor(f, Native.GA_ROOT) == h) return f;
+            }
+            return h;
         }
+        static readonly Dictionary<IntPtr, IntPtr> lastFocus = new Dictionary<IntPtr, IntPtr>();
 
         static void ReadIme(IntPtr top, KeyboardInfo k, bool useFocus, bool readIme)
         {
             k.Window = top;          // 切回時用主視窗找回來；實際讀寫時再找一次焦點控制項
-            k.Focus = useFocus ? FocusWindow(top) : IntPtr.Zero;
+            k.Focus = useFocus ? ImeTarget(top) : IntPtr.Zero;
+            if (k.Focus == top) k.Focus = IntPtr.Zero;
             IntPtr h = k.Focus != IntPtr.Zero ? k.Focus : top;
             uint pid;
             uint tid = GetWindowThreadProcessId(h, out pid);
@@ -411,7 +419,7 @@ namespace MacroRecorder
         // 要求視窗切換輸入語言（非同步，切換後要等一下才看得到）
         public static bool SetLayout(IntPtr h, long hkl)
         {
-            try { return PostMessage(h, WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, (IntPtr)hkl); }
+            try { return PostMessage(ImeTarget(h), WM_INPUTLANGCHANGEREQUEST, IntPtr.Zero, (IntPtr)hkl); }
             catch { return false; }
         }
 

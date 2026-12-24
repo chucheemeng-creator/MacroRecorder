@@ -496,7 +496,7 @@ namespace MacroRecorder
 
         // ---------- 抓取位置 ----------
 
-        void ApplyPick(Native.POINT pt, IntPtr root)
+        void ApplyPick(Native.POINT pt, IntPtr root, int rgb)
         {
             screenX = pt.X;
             screenY = pt.Y;

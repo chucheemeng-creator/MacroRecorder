@@ -569,7 +569,8 @@ namespace MacroRecorder
         public static IntPtr FindWindowFor(WindowRef w, Dictionary<uint, string> pidNames)
         {
             // 1. 錄製時的視窗還開著
-            if (w.Hwnd != 0)
+            // 32 位元（build.bat 編的）放不下超出 int 範圍的值：略過，改用下面的比對
+            if (w.Hwnd != 0 && (IntPtr.Size == 8 || (w.Hwnd >= int.MinValue && w.Hwnd <= int.MaxValue)))
             {
                 IntPtr same = new IntPtr(w.Hwnd);
                 if (IsWindow(same) && IsUsable(same) && SameKind(same, w, pidNames))

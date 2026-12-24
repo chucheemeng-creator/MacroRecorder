@@ -92,7 +92,7 @@ namespace MacroRecorder
             try
             {
                 string full = Path.GetFullPath(path);
-                string prefix = AppPaths.BaseDir + Path.DirectorySeparatorChar;
+                string prefix = AppPaths.BasePrefix;
                 if (full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return full.Substring(prefix.Length);
                 return full;
             }

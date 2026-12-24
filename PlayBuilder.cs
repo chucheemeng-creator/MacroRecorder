@@ -65,7 +65,7 @@ namespace MacroRecorder
             int nextWin = 0;
             foreach (WindowRef w in top.Windows)
             {
-                plan.Windows[w.Id] = w;
+                plan.Windows[w.Id] = w.Clone();
                 nextWin = Math.Max(nextWin, w.Id + 1);
             }
 
@@ -99,6 +99,13 @@ namespace MacroRecorder
             err = MacroFlow.Analyze(plan.Events, out flow);
             if (err != "") return L.T("整理後的流程有錯：", "The flow is invalid after preparing it: ") + err;
             plan.Flow = flow;
+
+            // 只留實際用到的視窗：刪掉、停用的動作留下的視窗，會讓「播放時綁定前景視窗」綁錯或誤擋
+            HashSet<int> used = new HashSet<int>();
+            foreach (MacroEvent e in plan.Events)
+                if (e.HasPosition && e.Win >= 0) used.Add(e.Win);
+            foreach (int id in new List<int>(plan.Windows.Keys))
+                if (!used.Contains(id)) plan.Windows.Remove(id);
             return "";
         }
 

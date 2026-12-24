@@ -340,6 +340,7 @@ namespace MacroRecorder
             e.Delay = (int)d;
             lastEventMs = now;
             recSlot.Events.Add(e);
+            recSlot.Dirty = true;      // 錄製中就算未存檔：自動備份、當機備份才會包含這一格
         }
 
         // 點在本程式視窗上的滑鼠動作（例如按「停止」按鈕）不要錄進去
