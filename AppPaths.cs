@@ -37,7 +37,8 @@ namespace MacroRecorder
             return t.Length == 2 && t[1] == ':' ? t + Path.DirectorySeparatorChar : t;
         }
 
-        // 接在路徑前面比對用：結尾一定有一個         public static string BasePrefix
+        // 接在路徑前面比對用：保證以分隔字元結尾
+        public static string BasePrefix
         {
             get
             {
