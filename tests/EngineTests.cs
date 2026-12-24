@@ -1612,8 +1612,8 @@ namespace MacroRecorderTests
                     if (ink[i] == 0 && tv.Px[i] == ImageTemplate.TextWhite) bgBad++;
                 }
                 Check("文字模式：自動門檻把字和半透明背景分開", thr > 40 && thr < 230 && coreBad == 0 && bgBad == 0, thr + " " + coreBad + " " + bgBad + " " + grays);
-                ImageTemplate edge = new ImageTemplate(); edge.W = 1; edge.H = 1; edge.Px = new int[] { thr * 0x010101 };
-                Check("文字模式：門檻附近的像素（邊緣）不比", edge.TextVersion(thr).Px[0] < 0);
+                ImageTemplate thrPx = new ImageTemplate(); thrPx.W = 1; thrPx.H = 1; thrPx.Px = new int[] { thr * 0x010101 };
+                Check("文字模式：門檻附近的像素（邊緣）不比", thrPx.TextVersion(thr).Px[0] < 0);
 
                 // 播放時後面的畫面換了（scene 2，比較亮），字在 (60, 40)
                 int[] scr2 = new int[200 * 100];
