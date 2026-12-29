@@ -1922,6 +1922,11 @@ namespace MacroRecorderTests
                 ListSearch.Pick(new List<int> { 2 }, -1, false, false, out b2Wr);
                 Check("搜尋：沒有選取時往回找不算繞回", !b2Wr);
             }
+            Check("延遲調整：固定、比例、加減、上下限", DelayEdit.Apply(200, DelayEdit.Set, 50) == 50
+                && DelayEdit.Apply(201, DelayEdit.Scale, 150) == 302 && DelayEdit.Apply(3600000, DelayEdit.Scale, 200) == 3600000
+                && DelayEdit.Apply(100, DelayEdit.Add, -300) == 0 && DelayEdit.Apply(100, DelayEdit.Add, 40) == 140
+                && DelayEdit.Apply(2000, DelayEdit.AtMost, 500) == 500 && DelayEdit.Apply(20, DelayEdit.AtMost, 500) == 20
+                && DelayEdit.Apply(20, DelayEdit.AtLeast, 100) == 100 && DelayEdit.Apply(900, DelayEdit.AtLeast, 100) == 900);
             Check("程式資料夾裡的巨集記相對路徑", stored == Path.Combine("Macros", "f.mcr") && AppPaths.FromStored(stored) == inside, stored);
             string outside = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "x.mcr"));
             Check("程式資料夾外的巨集記完整路徑", AppPaths.ToStored(outside) == outside && AppPaths.FromStored(outside) == outside);

@@ -152,17 +152,23 @@ namespace MacroRecorder
                 return;
             }
 
-            // 多選：一次修改延遲
-            int delay = cur.Events[rows[0]].Delay;
-            if (!Dialogs.PromptNumber(this, L.T("修改延遲", "Change delay"),
-                    L.Fmt("把選取的 {0} 個動作的延遲都改成（毫秒）：", "Set the delay of the {0} selected actions to (ms):", rows.Count),
-                    0, 3600000, ref delay, ref modalDepth))
+            // 多選：一次調整延遲
+            int mode, value;
+            if (!Dialogs.PromptDelay(this, rows.Count, cur.Events[rows[0]].Delay, out mode, out value, ref modalDepth))
                 return;
-            SaveUndo(L.Fmt("修改 {0} 個動作的延遲", "Change delay of {0} actions", rows.Count));
-            foreach (int i in rows) cur.Events[i].Delay = delay;
+            List<int> changed = new List<int>();
+            foreach (int i in rows)
+                if (DelayEdit.Apply(cur.Events[i].Delay, mode, value) != cur.Events[i].Delay) changed.Add(i);
+            if (changed.Count == 0)
+            {
+                SetStatus(L.T("延遲沒有變動。", "No delays changed."));
+                return;
+            }
+            SaveUndo(L.Fmt("修改 {0} 個動作的延遲", "Change delay of {0} actions", changed.Count));
+            foreach (int i in changed) cur.Events[i].Delay = DelayEdit.Apply(cur.Events[i].Delay, mode, value);
             MarkDirty();
             UpdateUi();
-            SetStatus(L.Fmt("已把 {0} 個動作的延遲改成 {1} ms。", "Delay of {0} actions set to {1} ms.", rows.Count, delay));
+            SetStatus(L.Fmt("已修改 {0} 個動作的延遲。", "Delay changed on {0} actions.", changed.Count));
         }
 
         // 插在選取列之前；沒選取就加在最後

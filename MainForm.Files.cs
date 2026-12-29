@@ -67,7 +67,66 @@ namespace MacroRecorder
                 if (ShowModalDialog(dlg) != DialogResult.OK) return;
                 files = dlg.FileNames;
             }
-            if (files.Length == 0) return;
+            LoadFiles(files);
+        }
+
+        // ---------------- 拖放載入 ----------------
+
+        static string[] DroppedMacros(IDataObject data)
+        {
+            List<string> r = new List<string>();
+            string[] all = data.GetDataPresent(DataFormats.FileDrop) ? data.GetData(DataFormats.FileDrop) as string[] : null;
+            if (all != null)
+                foreach (string f in all)
+                    if (string.Equals(Path.GetExtension(f), ".mcr", StringComparison.OrdinalIgnoreCase)) r.Add(f);
+            r.Sort(StringComparer.CurrentCultureIgnoreCase);      // 多檔時照檔名依序放，不看拖曳時點的是哪一個
+            return r.ToArray();
+        }
+
+        void EnableFileDrop(ListView target)
+        {
+            target.AllowDrop = true;
+            target.DragEnter += Macro_DragOver;
+            target.DragOver += Macro_DragOver;
+            target.DragDrop += Macro_DragDrop;
+        }
+
+        bool CanDropMacros()
+        {
+            return !recording && !playing && modalDepth == 0;
+        }
+
+        void Macro_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effect = CanDropMacros() && DroppedMacros(e.Data).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+        }
+
+        // 拖到左側某一格 = 載入那一格；拖到其他地方 = 載入目前這格
+        void Macro_DragDrop(object sender, DragEventArgs e)
+        {
+            string[] files = DroppedMacros(e.Data);
+            if (files.Length == 0 || !CanDropMacros()) return;
+            int slot = -1;
+            if (sender == slotList)
+            {
+                Point p = slotList.PointToClient(new Point(e.X, e.Y));
+                ListViewItem item = slotList.GetItemAt(p.X, p.Y);
+                if (item != null) slot = item.Index;
+            }
+            // 拖放還沒結束時跳對話框會讓檔案總管卡住：等放完再載入
+            BeginInvoke(new MethodInvoker(delegate
+            {
+                if (!CanDropMacros()) return;
+                Activate();
+                if (slot >= 0) slotList.Items[slot].Selected = true;     // 會切換目前的巨集格
+                LoadFiles(files);
+            }));
+        }
+
+        // 把巨集檔載入：第一個放進目前這格，其餘依序放進後面的空格
+        void LoadFiles(string[] files)
+        {
+            if (recording || playing || files.Length == 0) return;
 
             if (cur.Dirty && !cur.IsEmpty)
             {

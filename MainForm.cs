@@ -269,6 +269,7 @@ namespace MacroRecorder
                 slotList.Items.Add(new ListViewItem(new string[] { hk, "", "" }));
             }
             slotList.SelectedIndexChanged += SlotList_SelectedIndexChanged;
+            EnableFileDrop(slotList);
 
             ContextMenuStrip slotMenu = new ContextMenuStrip();
             slotMenu.Items.Add(L.T("播放", "Play"), null, delegate { StartPlayback(cur); });
@@ -286,6 +287,7 @@ namespace MacroRecorder
 
             // 右邊：目前巨集的動作
             list = new ListView();
+            EnableFileDrop(list);
             list.Dock = DockStyle.Fill;
             list.View = View.Details;
             list.FullRowSelect = true;

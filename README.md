@@ -5,12 +5,14 @@ A keyboard and mouse macro recorder / player for Windows (WinForms). The UI is a
 
 下載（免編譯）/ Download (no build needed)：到 GitHub 的 Releases 頁面下載 `MacroRecorder_v*.zip`
 
-目前版本 / Current version: **v4.89**（完整更新紀錄在 [`Program.cs`](Program.cs) 檔頭 / the full changelog is at the top of `Program.cs`）
+目前版本 / Current version: **v4.90**（完整更新紀錄在 [`Program.cs`](Program.cs) 檔頭 / the full changelog is at the top of `Program.cs`）
 
 ## 功能
 
 - 錄製與播放滑鼠、鍵盤動作；以視窗為基準記錄座標，視窗移動後仍能點到對的位置
 - 12 個巨集格，各自有重複次數、速度、延遲隨機、點擊偏移等設定；巨集存成文字檔 `.mcr`
+- 把 `.mcr` 拖進左側某一格或右側清單就能載入（以系統管理員身分執行時，Windows 不允許從一般的檔案總管拖入）
+- 多選動作可以一次調整延遲：固定值、按比例、增加 / 減少、設上限或下限
 - 流程控制：如果 / 否則、迴圈、跳出迴圈、計數、呼叫其他巨集、從 CSV 讀取資料
 - 等待與判斷：顏色、找圖（可設相似度、範圍，支援文字模式）、視窗出現 / 關閉
 - **找圖前先移開滑鼠**（選項）：有些圖示滑鼠經過會變色，截圖和測試時滑鼠本來就不在圖示上；勾選後播放時游標在搜尋範圍裡也會先移到螢幕角落再找，顏色才對得上

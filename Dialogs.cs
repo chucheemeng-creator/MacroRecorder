@@ -157,6 +157,54 @@ namespace MacroRecorder
             }
         }
 
+        // 多選時調整延遲：選做法、填數字。value 傳入第一個選取動作的延遲（「改成固定值」的預設）
+        public static bool PromptDelay(IWin32Window owner, int count, int firstDelay, out int mode, out int value, ref int modalDepth)
+        {
+            mode = DelayEdit.Set;
+            value = 0;
+            TableLayoutPanel table;
+            using (Form f = NewDialog(L.T("修改延遲", "Change delay"), out table))
+            {
+                table.Controls.Add(PromptLabel(L.Fmt("調整選取的 {0} 個動作的延遲：", "Adjust the delay of the {0} selected actions:", count)));
+
+                ComboBox how = new ComboBox();
+                how.DropDownStyle = ComboBoxStyle.DropDownList;
+                how.Width = 320;
+                how.Items.AddRange(new object[] {
+                    L.T("全部改成（毫秒）", "Set all to (ms)"),
+                    L.T("按比例（%，150 = 放慢 1.5 倍）", "Scale (%, 150 = 1.5 times slower)"),
+                    L.T("增加 / 減少（毫秒，負數 = 減少）", "Add / subtract (ms, negative = subtract)"),
+                    L.T("上限：超過的改成（毫秒）", "Cap: longer delays become (ms)"),
+                    L.T("下限：不到的改成（毫秒）", "Floor: shorter delays become (ms)") });
+                table.Controls.Add(how);
+
+                NumericUpDown n = MainForm.NewNumber(-DelayEdit.Max, DelayEdit.Max, 0, 0, 10);
+                n.Width = 140;
+                table.Controls.Add(n);
+                AddButtons(f, table);
+
+                int[] def = { firstDelay, 150, 100, 500, 100 };
+                how.SelectedIndexChanged += delegate
+                {
+                    int m = how.SelectedIndex;
+                    n.Minimum = -DelayEdit.Max;      // 先放寬再設值
+                    n.Value = def[m];
+                    n.Minimum = m == DelayEdit.Add ? -DelayEdit.Max : 0;
+                };
+                how.SelectedIndex = DelayEdit.Set;
+                f.Shown += delegate { n.Select(0, n.Text.Length); n.Focus(); };
+
+                modalDepth++;
+                DialogResult r;
+                try { r = f.ShowDialog(owner); }
+                finally { modalDepth--; }
+                if (r != DialogResult.OK) return false;
+                mode = how.SelectedIndex;
+                value = (int)n.Value;
+                return true;
+            }
+        }
+
         public static bool PromptText(IWin32Window owner, string title, string prompt,
                                       ref string value, ref int modalDepth)
         {
