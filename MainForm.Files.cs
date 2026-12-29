@@ -86,7 +86,7 @@ namespace MacroRecorder
         void EnableFileDrop(ListView target)
         {
             target.AllowDrop = true;
-            target.DragEnter += Macro_DragOver;
+            target.DragEnter += Macro_DragEnter;
             target.DragOver += Macro_DragOver;
             target.DragDrop += Macro_DragDrop;
         }
@@ -96,9 +96,17 @@ namespace MacroRecorder
             return !recording && !playing && modalDepth == 0;
         }
 
+        bool dragHasMacros;      // 拖進來時看一次就好，滑鼠每動一下不用重讀檔案清單
+
+        void Macro_DragEnter(object sender, DragEventArgs e)
+        {
+            dragHasMacros = DroppedMacros(e.Data).Length > 0;
+            Macro_DragOver(sender, e);
+        }
+
         void Macro_DragOver(object sender, DragEventArgs e)
         {
-            e.Effect = CanDropMacros() && DroppedMacros(e.Data).Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Effect = CanDropMacros() && dragHasMacros ? DragDropEffects.Copy : DragDropEffects.None;
         }
 
         // 拖到左側某一格 = 載入那一格；拖到其他地方 = 載入目前這格
@@ -118,6 +126,7 @@ namespace MacroRecorder
             {
                 if (!CanDropMacros()) return;
                 Activate();
+                CommitPendingEdit();     // 剛打的次數、速度先存進原本那一格，再切換
                 if (slot >= 0) slotList.Items[slot].Selected = true;     // 會切換目前的巨集格
                 LoadFiles(files);
             }));

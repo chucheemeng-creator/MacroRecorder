@@ -183,7 +183,8 @@ namespace MacroRecorder
                 table.Controls.Add(n);
                 AddButtons(f, table);
 
-                int[] def = { firstDelay, 150, 100, 500, 100 };
+                // 錄製或手改的 .mcr 可能有超過 1 小時的延遲：先夾進欄位的範圍
+                int[] def = { Math.Max(0, Math.Min(DelayEdit.Max, firstDelay)), 150, 100, 500, 100 };
                 how.SelectedIndexChanged += delegate
                 {
                     int m = how.SelectedIndex;
